@@ -1,0 +1,14 @@
+# Core numerics (FD solver, analysis, figures)
+numpy
+scipy
+matplotlib
+
+# PINN (projects/pinn-cavity/pinn.py), TensorFlow backend, CPU only
+deepxde
+tensorflow
+tensorflow_probability
+tf_keras
+setuptools
+
+# After the first install that works, pin the versions:
+#   pip freeze > requirements.lock.txt
