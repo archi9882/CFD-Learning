@@ -15,7 +15,7 @@ This repository holds only code, results and portfolio text.
 
 ## Language and writing
 
-- Talk to Archi in Traditional Chinese.
+- Talk to Archi in Traditional Chinese (see `~/.claude/CLAUDE.md`).
 - Write code, comments, commit messages and README files in English.
 - Write English in ASD-STE100 style. Use short sentences. Put one idea in each sentence. Use the active voice.
 - Exception: `projects/pinn-cavity/README.md` is in Traditional Chinese. Keep it in Chinese unless Archi asks for a translation.
