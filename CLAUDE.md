@@ -10,8 +10,14 @@ Each project must show three things:
 2. A verification chain. Validate the classical solver first. Then use it to measure the ML model.
 3. The ability to find errors in AI output, including your own output.
 
-Learning notes and lessons stay in the claude.ai project "FLUID MECHANICS".
-This repository holds only code, results and portfolio text.
+Long learning notes and lessons stay in the claude.ai project "FLUID MECHANICS".
+This repository holds code, results, portfolio text and short notes in `notes/`.
+
+## Handoff
+
+- Read `HANDOFF.md` before you start work.
+- Before you finish, update `HANDOFF.md`. Then commit it.
+- Keep the four sections: Current progress, Next steps, Open questions, Key decisions.
 
 ## Language and writing
 
@@ -32,7 +38,9 @@ Archi uses this repository to learn. Teach from first principles.
 ## Repository layout
 
 - `projects/<name>/`: one self-contained project. It has `README.md`, `run_all.sh`, source files, `figures/` and `results/`.
-- `docs/`: shared notes and reference lists.
+- `docs/`: reference lists.
+- `notes/`: short learning notes. See `notes/README.md`.
+- `HANDOFF.md`: the handoff file between sessions.
 - `requirements.txt`: packages for all projects.
 
 ## How to run pinn-cavity
