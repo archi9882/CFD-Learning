@@ -40,6 +40,9 @@ Last update: 2026-12-23
   - `bash projects/flood-sim/run_all.sh` runs everything in about 1.5 hours (Numba, 4 cores).
   - PR 6 (steps 1 and 2) is open. The Numba and Test 5/6 commit is on the same branch.
 
+- Progress tracker for the flood simulator: https://claude.ai/artifact/XBK25B4gYywHe4hMNStZrH
+  It shows the six blueprint steps. Update its JSON data block when a step or item changes.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
