@@ -103,7 +103,8 @@ def test_uniform_flow_matches_discrete_steady_state():
 
 
 BCS = [{s: "wall" for s in swe2d.SIDES},
-       {"west": "open", "east": "wall", "south": "open", "north": "wall"}]
+       {"west": "open", "east": "wall", "south": "open", "north": "wall"},
+       {"west": "outflow", "east": "outflow", "south": "outflow", "north": "outflow"}]
 
 
 @pytest.mark.parametrize("bc", BCS)
@@ -157,3 +158,104 @@ def test_froude_similarity(monkeypatch, order):
                   order=order, backend="numpy")
     assert a["steps"] == b["steps"]
     assert np.abs(b["h"] / s - a["h"]).max() < 1e-12
+
+
+# Forced water level ("stage"): the tide at the Love River mouth.
+
+def _bumpy_bed(ny=20, nx=30):
+    y, x = np.mgrid[0:ny, 0:nx]
+    return 0.5 + 0.4 * np.sin(x / 3.0) * np.cos(y / 4.0)
+
+
+@ORDERS
+def test_stage_keeps_lake_at_rest(order):
+    z = _bumpy_bed()
+    level = 0.8                                  # some bumps stick out (wet/dry)
+    h0 = np.maximum(level - z, 0.0)
+    cells = (np.arange(z.shape[0]), np.zeros(z.shape[0], dtype=int))
+    out = swe2d.run(h0, 0 * h0, 0 * h0, z, 1.0, 1.0, 20.0, n=0.03, order=order,
+                    backend="numpy", stage=lambda t: (cells, level))
+    assert (h0 == 0).any()
+    assert np.abs(out["h"] - h0).max() < 1e-12
+    assert np.hypot(out["hu"], out["hv"]).max() < 1e-12
+    assert abs(out["volumes"]["stage"]) < 1e-9
+
+
+@ORDERS
+def test_stage_tide_mass_budget_and_basin_follows(order):
+    """A slow tide on the west column fills and drains a closed basin.
+
+    Period 2000 s >> basin crossing time 30 m / sqrt(9.81 * 0.5) = 14 s, so the basin
+    level must follow the tide almost exactly (quasi-static limit).
+    """
+    z = _bumpy_bed()
+    h0 = np.maximum(0.6 - z, 0.0)
+    cells = (np.arange(z.shape[0]), np.zeros(z.shape[0], dtype=int))
+    tide = lambda t: 0.6 + 0.2 * np.sin(2 * np.pi * t / 2000.0)
+    probe = (np.array([10]), np.array([28]))
+    out = swe2d.run(h0, 0 * h0, 0 * h0, z, 1.0, 1.0, 500.0, n=0.03, order=order,
+                    backend="numpy", stage=lambda t: (cells, tide(t)), probes=probe,
+                    probe_dt=50.0)
+    assert out["volumes"]["stage"] > 0           # the rising tide brings water in
+    assert abs(out["mass_error"]) / out["volumes"]["stage"] < REL_TOL
+    eta_far = out["h"][10, 28] + z[10, 28]
+    assert abs(eta_far - tide(out["t"])) < 0.01
+
+
+@pytest.mark.skipif(not swe2d._HAVE_NUMBA, reason="numba not installed")
+def test_stage_numba_matches_numpy():
+    z = _bumpy_bed()
+    h0 = np.maximum(0.6 - z, 0.0)
+    cells = (np.arange(z.shape[0]), np.zeros(z.shape[0], dtype=int))
+    st = lambda t: (cells, 0.6 + 0.2 * np.sin(2 * np.pi * t / 2000.0))
+    a = swe2d.run(h0, 0 * h0, 0 * h0, z, 1.0, 1.0, 200.0, n=0.03, backend="numpy", stage=st)
+    b = swe2d.run(h0, 0 * h0, 0 * h0, z, 1.0, 1.0, 200.0, n=0.03, backend="numba", stage=st)
+    assert a["steps"] == b["steps"]
+    assert np.abs(a["h"] - b["h"]).max() < 1e-10
+
+
+# Outflow side: water may leave, never enter.
+
+def _uphill_box(nx=40, ny=12):
+    """Bowl: the bed rises 1:100 toward every edge. 'open' sides pull water in there."""
+    y, x = np.mgrid[0:ny, 0:nx]
+    return 0.01 * (np.abs(x - nx / 2) + np.abs(y - ny / 2))
+
+
+@ORDERS
+def test_outflow_lets_no_water_in(order):
+    z = _uphill_box()
+    bc = {s: "outflow" for s in swe2d.SIDES}
+    out = swe2d.run(0 * z, 0 * z, 0 * z, z, 1.0, 1.0, 600.0, bc=bc, n=0.03,
+                    rain=50e-3 / 3600, order=order, backend="numpy")
+    assert out["volumes"]["boundary"] <= 0.0         # outflow only
+    assert abs(out["mass_error"]) / out["volumes"]["rain"] < REL_TOL
+    # Contrast: with 'open' sides the uphill edges bring water in (the bug found on the
+    # Kaohsiung box). This shows that the test can fail.
+    bad = swe2d.run(0 * z, 0 * z, 0 * z, z, 1.0, 1.0, 600.0, bc={s: "open" for s in swe2d.SIDES},
+                    n=0.03, rain=50e-3 / 3600, order=order, backend="numpy")
+    assert bad["volumes"]["boundary"] > 0.0
+
+
+@ORDERS
+def test_outflow_keeps_lake_at_rest(order):
+    z = _bumpy_bed()
+    h0 = np.maximum(0.8 - z, 0.0)
+    bc = {s: "outflow" for s in swe2d.SIDES}
+    out = swe2d.run(h0, 0 * h0, 0 * h0, z, 1.0, 1.0, 20.0, bc=bc, n=0.03, order=order,
+                    backend="numpy")
+    assert np.abs(out["h"] - h0).max() < 1e-12
+    assert abs(out["volumes"]["boundary"]) < 1e-12
+
+
+@pytest.mark.skipif(not swe2d._HAVE_NUMBA, reason="numba not installed")
+@ORDERS
+def test_outflow_numba_run_matches_numpy(order):
+    z = _uphill_box()
+    bc = {s: "outflow" for s in swe2d.SIDES}
+    kw = dict(bc=bc, n=0.03, rain=50e-3 / 3600, order=order)
+    a = swe2d.run(0 * z, 0 * z, 0 * z, z, 1.0, 1.0, 300.0, backend="numpy", **kw)
+    b = swe2d.run(0 * z, 0 * z, 0 * z, z, 1.0, 1.0, 300.0, backend="numba", **kw)
+    assert a["steps"] == b["steps"]
+    assert np.abs(a["h"] - b["h"]).max() < 1e-12
+    assert abs(a["volumes"]["boundary"] - b["volumes"]["boundary"]) < 1e-9

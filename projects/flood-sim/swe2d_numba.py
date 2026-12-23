@@ -2,7 +2,8 @@
 
 Same equations and the same numerics as swe2d._rhs (see the swe2d docstring):
 HLL flux, hydrostatic reconstruction, order 1 or order 2 (minmod on h, eta, u, v),
-wall ghost slopes mirrored, open ghost slopes copied, cells next to a dry cell first order.
+wall ghost slopes mirrored, open ghost slopes copied, outflow ghost slopes zero,
+cells next to a dry cell first order.
 
 The NumPy version in swe2d.py is the reference. test_core.py checks that this kernel
 gives the same result to round-off on the gate 1 cases, for both orders.
@@ -96,22 +97,41 @@ def _slope_y(q, wet, r, i, ny, order, gS, gN):
     return _core_y(q, wet, r, i)
 
 
+@njit(inline="always")
+def _ghost_factors(w):
+    """(scalar factor, normal velocity factor) for side code w."""
+    if w == 1.0:
+        return -1.0, 1.0
+    if w == 2.0:
+        return 0.0, 0.0
+    return 1.0, 1.0
+
+
+@njit(inline="always")
+def _ghost_normal(u, w, outward):
+    """Normal velocity in the ghost cell. outward = +1 (east, north) or -1 (west, south)."""
+    if w == 1.0:
+        return -u
+    if w == 2.0:
+        return u if u * outward > 0.0 else 0.0     # outflow: no inflow velocity
+    return u
+
+
 @njit(parallel=True, cache=True)
 def rhs_kernel(hp, zp, up, vp, dx, dy, order, walls):
-    """walls = (west, east, south, north), 1.0 for a wall and 0.0 for an open side.
+    """walls = (west, east, south, north): 1.0 wall, 0.0 open, 2.0 outflow.
 
     Returns dh, dhu, dhv (ny, nx) and the boundary inflow rate [m^3/s].
     """
     ny, nx = hp.shape[0] - 2, hp.shape[1] - 2
     ep = hp + zp
     wet = hp > H_DRY
-    # Ghost factors: scalar and tangential velocity -1 at a wall; normal velocity +1 at a wall;
-    # all +1 at an open side.
-    sW = -1.0 if walls[0] > 0.5 else 1.0
-    sE = -1.0 if walls[1] > 0.5 else 1.0
-    sS = -1.0 if walls[2] > 0.5 else 1.0
-    sN = -1.0 if walls[3] > 0.5 else 1.0
-    nW, nE, nS, nN = abs(sW), abs(sE), abs(sS), abs(sN)   # normal velocity: always +1
+    # Ghost slope factors: scalar and tangential velocity -1 at a wall; normal velocity +1 at
+    # a wall; all +1 at an open side; all 0 at an outflow side (constant ghost state).
+    sW, nW = _ghost_factors(walls[0])
+    sE, nE = _ghost_factors(walls[1])
+    sS, nS = _ghost_factors(walls[2])
+    sN, nN = _ghost_factors(walls[3])
 
     FhX = np.zeros((ny, nx + 1))
     FlX = np.zeros((ny, nx + 1))      # normal momentum flux + correction, used by the left cell
@@ -215,17 +235,16 @@ def stage_kernel(h0, hu0, hv0, zp, dx, dy, dt, order, walls, n):
             else:
                 up[j + 1, i + 1] = 0.0
                 vp[j + 1, i + 1] = 0.0
-    # Ghost cells: copy the edge cell; a wall flips the normal velocity.
-    fW = -1.0 if walls[0] > 0.5 else 1.0
-    fE = -1.0 if walls[1] > 0.5 else 1.0
-    fS = -1.0 if walls[2] > 0.5 else 1.0
-    fN = -1.0 if walls[3] > 0.5 else 1.0
+    # Ghost cells: copy the edge cell; a wall flips the normal velocity; an outflow side
+    # keeps only an outward normal velocity.
     for j in range(1, ny + 1):
-        hp[j, 0], up[j, 0], vp[j, 0] = hp[j, 1], fW * up[j, 1], vp[j, 1]
-        hp[j, nx + 1], up[j, nx + 1], vp[j, nx + 1] = hp[j, nx], fE * up[j, nx], vp[j, nx]
+        hp[j, 0], up[j, 0], vp[j, 0] = hp[j, 1], _ghost_normal(up[j, 1], walls[0], -1.0), vp[j, 1]
+        hp[j, nx + 1], vp[j, nx + 1] = hp[j, nx], vp[j, nx]
+        up[j, nx + 1] = _ghost_normal(up[j, nx], walls[1], 1.0)
     for i in range(nx + 2):
-        hp[0, i], up[0, i], vp[0, i] = hp[1, i], up[1, i], fS * vp[1, i]
-        hp[ny + 1, i], up[ny + 1, i], vp[ny + 1, i] = hp[ny, i], up[ny, i], fN * vp[ny, i]
+        hp[0, i], up[0, i], vp[0, i] = hp[1, i], up[1, i], _ghost_normal(vp[1, i], walls[2], -1.0)
+        hp[ny + 1, i], up[ny + 1, i] = hp[ny, i], up[ny, i]
+        vp[ny + 1, i] = _ghost_normal(vp[ny, i], walls[3], 1.0)
     dh, dhu, dhv, b = rhs_kernel(hp, zp, up, vp, dx, dy, order, walls)
 
     h1 = np.empty((ny, nx))
