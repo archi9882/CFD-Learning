@@ -40,6 +40,13 @@ Last update: 2026-12-23
   - `bash projects/flood-sim/run_all.sh` runs everything in about 1.5 hours (Numba, 4 cores).
   - PR 6 (steps 1 and 2) is open. The Numba and Test 5/6 commit is on the same branch.
 
+- Flood simulator, step 3 data (Typhoon Gaemi, Sanmin / Love River box) is in
+  `projects/flood-sim/events/kaemi/`. See `DATA_SOURCES.md` there.
+  - Found: hourly rain at 14 CWA gauges (2 inside the box) and 10-min flood depth at 16 sensors
+    inside the box. Both come from third-party GitHub archives of official data.
+  - Substitutes: CMORPH CDR and ERA5 gridded rain (about half and three quarters of the gauge total).
+  - Missing: Kaohsiung tide and Love River stage time series. Only NCDR check values exist.
+
 - Progress tracker for the flood simulator: https://claude.ai/artifact/XBK25B4gYywHe4hMNStZrH
   It shows the six blueprint steps. Update its JSON data block when a step or item changes.
 
@@ -54,6 +61,10 @@ Last update: 2026-12-23
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
 ## Open questions
+
+- Flood simulator: confirm the third-party rain and flood data against official copies
+  (CWA CODIS, history.colife.org.tw). Confirm the hour-ending convention of the rain data.
+- Flood simulator: tide boundary at the Love River mouth. No time series yet.
 
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
 - How many seeds are necessary to show a real difference between the PINN settings?
