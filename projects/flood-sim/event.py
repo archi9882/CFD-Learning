@@ -31,6 +31,9 @@ Usage (from projects/flood-sim/):
     python event.py gaemi [hours] [tide_m] [sewer_mm_h]
                                           # Typhoon Gaemi from t0 = 2024-07-24 12:00 UTC
                                           # defaults: 30 h, tide 0.6 m (assumed), no sewer
+    python event.py plot <tag>            # redraw a Gaemi figure from results/
+    python event.py score <tag> ...       # compare a saved run with the sensors again
+    python event.py table <tag> ...       # metrics table (Markdown) for the README
 """
 import csv
 import datetime as dtm
@@ -62,12 +65,16 @@ def river_network(z, level=0.8, min_size=10, max_carve=60):
     path (Dijkstra from the network). A path through a short bridge costs less than a path
     over the streets, so the path follows the river. The cells on the path that are not low
     are the carve cells. A piece that needs more than `max_carve` carve cells stays closed.
+    Pieces are found with 8-neighbour connectivity, because a narrow channel that runs at 45
+    degrees is a chain of cells that touch only at corners. The model exchanges water only
+    through cell faces, so such a channel is a row of closed pits. For each corner contact in
+    the network, the lower of the two side cells is carved too.
     Returns (channel, carve, report). The carve cells are a guess: compare them with a map of
     the bridges before you trust them.
     """
     ny, nx = z.shape
     low = z < level
-    lab, n = ndimage.label(low)
+    lab, n = ndimage.label(low, structure=np.ones((3, 3)))
     edge = np.concatenate([lab[0, :][low[0, :]], lab[:, 0][low[:, 0]]])
     sea = set(np.unique(edge).tolist())
     net = np.isin(lab, list(sea))
@@ -110,7 +117,17 @@ def river_network(z, level=0.8, min_size=10, max_carve=60):
             net |= m
             for a, b in cut:
                 carve[a, b] = True
-    channel = (net & low) | (np.isin(lab, list(sea)) & low)
+    channel = net & low
+    # Corner contacts: two network cells on a diagonal with no open face path between them.
+    wet = channel | carve
+    for dj, di in ((1, 1), (1, -1)):
+        for j in range(ny - 1):
+            for i in range(max(0, -di), min(nx, nx - di)):
+                a, b = j + dj, i + di
+                if wet[j, i] and wet[a, b] and not (wet[a, i] or wet[j, b]):
+                    c = (a, i) if z[a, i] <= z[j, b] else (j, b)
+                    carve[c] = True
+                    wet[c] = True
     return channel, carve, report
 
 
@@ -363,6 +380,64 @@ def res_rain_mm(rain, t_end, hours):
     return tot
 
 
+def probe_series(sens, ph, owner):
+    """Model series for each sensor: centre cell, and the 3 x 3 cell with the highest peak."""
+    centre, best = {}, {}
+    for s in sens:
+        cols = np.nonzero(owner == s["name"])[0]
+        centre[s["name"]] = ph[:, cols[4]]
+        best[s["name"]] = ph[:, cols[np.argmax(ph[:, cols].max(axis=0))]]
+    return centre, best
+
+
+def level_series(sens, ph, owner, zc):
+    """Model depth above the local street level, from the water level.
+
+    A 20 m cell can be a drain or canal cell (bed far below the street). Its depth is not
+    what a street sensor sees. Here: street level zg = median bed of the 3 x 3 cells; model
+    water level = highest h + z of the wet cells (h > 1 cm) among the 3 x 3; depth =
+    max(level - zg, 0).
+    """
+    out = {}
+    for s in sens:
+        cols = np.nonzero(owner == s["name"])[0]
+        j, i = cell_of(s["x"], s["y"])
+        zz = np.array([zc[min(max(j + dj, 0), catchment.N - 1), min(max(i + di, 0), catchment.N - 1)]
+                       for dj in (-1, 0, 1) for di in (-1, 0, 1)])
+        h = ph[:, cols]
+        eta = np.where(h > 0.01, h + zz[None, :], -np.inf).max(axis=1)
+        out[s["name"]] = np.maximum(eta - np.median(zz), 0.0)
+    return out
+
+
+def score(tag, sens=None, write=True):
+    """Compare a saved run with the sensors (three model values per sensor). Updates the JSON."""
+    import metrics
+    sens = sens or gaemi_sensors()
+    d = np.load(f"results/event_{tag}.npz")
+    res = json.load(open(f"results/event_{tag}.json"))
+    hours = res["hours"]
+    pt, ph, owner, zc = d["probe_t"], d["probe_h"], d["owner"], d["z_model"]
+    centre, best = probe_series(sens, ph, owner)
+    level = level_series(sens, ph, owner, zc)
+    obs = [{"name": s["name"], "t": s["t"][s["t"] <= hours * 3600.0],
+            "depth": s["depth"][s["t"] <= hours * 3600.0]} for s in sens]
+    rows_c, sum_c = metrics.compare(obs, pt, centre)
+    rows_b, sum_b = metrics.compare(obs, pt, best)
+    rows_l, sum_l = metrics.compare(obs, pt, level)
+    for r, rb, rl, s in zip(rows_c, rows_b, rows_l, sens):
+        j, i = cell_of(s["x"], s["y"])
+        r.update({"label": s["label"], "bed_m": float(zc[j, i]), "model_peak_best3x3_m": rb["model_peak_m"],
+                  "model_peak_street_m": rl["model_peak_m"],
+                  "model_arrival_street_t_s": rl["model_arrival_t_s"]})
+    res.update({"compare_centre_cell": sum_c, "compare_best_of_3x3": sum_b,
+                "compare_street_level": sum_l, "per_sensor": rows_c})
+    if write:
+        with open(f"results/event_{tag}.json", "w") as f:
+            json.dump(res, f, indent=1, default=float)
+    return res
+
+
 def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None):
     """Typhoon Gaemi on the Kaohsiung box. t0 = 2024-07-24 12:00 UTC.
 
@@ -386,37 +461,49 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None):
     probes = (np.array(pj), np.array(pi))
     out, zc, info = simulate(z, rain, lambda t: tide_m, hours * 3600.0, n=n, sewer_mm_h=sewer_mm_h,
                              probes=probes, probe_dt=300.0)
-    import metrics
-    pt, ph = out["probes"]["t"], out["probes"]["h"]
     owner = np.array(owner)
-    centre = {s["name"]: ph[:, np.nonzero(owner == s["name"])[0][4]] for s in sens}
-    best = {}
-    for s in sens:
-        cols = np.nonzero(owner == s["name"])[0]
-        best[s["name"]] = ph[:, cols[np.argmax(ph[:, cols].max(axis=0))]]
-    obs = [{"name": s["name"], "t": s["t"][s["t"] <= hours * 3600.0],
-            "depth": s["depth"][s["t"] <= hours * 3600.0]} for s in sens]
-    rows_c, sum_c = metrics.compare(obs, pt, centre)
-    rows_b, sum_b = metrics.compare(obs, pt, best)
-    for r, rb, s in zip(rows_c, rows_b, sens):
-        j, i = cell_of(s["x"], s["y"])
-        r.update({"label": s["label"], "bed_m": float(zc[j, i]), "model_peak_best3x3_m": rb["model_peak_m"]})
     res = summary(out, info, {
         "case": tag, "t0_utc": GAEMI_T0.isoformat(), "hours": hours, "tide_m_twvd2001_assumed": tide_m,
         "sewer_mm_h": sewer_mm_h, "manning_n": n,
         "rain_box_mean_mm": res_rain_mm(rain, t_end, hours),
-        "rain_stations": list(dep), "sensors_in_box": len(sens),
-        "compare_centre_cell": sum_c, "compare_best_of_3x3": sum_b, "per_sensor": rows_c})
+        "rain_stations": list(dep), "sensors_in_box": len(sens)})
     os.makedirs("results", exist_ok=True)
     np.savez_compressed(f"results/event_{tag}.npz", h_max=out["h_max"], t_arrival=out["t_arrival"],
-                        z_model=zc, probe_t=pt, probe_h=ph, owner=owner)
+                        z_model=zc, probe_t=out["probes"]["t"], probe_h=out["probes"]["h"], owner=owner)
     with open(f"results/event_{tag}.json", "w") as f:
         json.dump(res, f, indent=1, default=float)
+    res = score(tag, sens)
     print(json.dumps({k: v for k, v in res.items() if k not in ("per_sensor", "bed")}, indent=1, default=float))
-    plot_gaemi(out, zc, sens, centre, best, tag, res)
+    replot(tag)
 
 
-def plot_gaemi(out, zc, sens, centre, best, tag, res):
+def replot(tag):
+    """Draw the figure again from results/event_<tag>.npz and .json."""
+    d = np.load(f"results/event_{tag}.npz")
+    hours = json.load(open(f"results/event_{tag}.json"))["hours"]
+    sens = gaemi_sensors()
+    centre, best = probe_series(sens, d["probe_h"], d["owner"])
+    level = level_series(sens, d["probe_h"], d["owner"], d["z_model"])
+    plot_gaemi(d["h_max"], d["z_model"], sens, d["probe_t"], centre, level, tag, hours)
+
+
+def table(tags, key="compare_street_level"):
+    """Markdown table of the comparison metrics for some Gaemi runs."""
+    print(f"Model value: {key}")
+    print("| run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] "
+          "| peak time bias [h] | mass error [m^3] | wall [min] |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for tag in tags:
+        r = json.load(open(f"results/event_{tag}.json"))
+        c = r[key]
+        k = c["contingency"]
+        print(f"| {tag} | {c['peak_depth']['bias']:.2f} | {c['peak_depth']['mae']:.2f} | "
+              f"{c['peak_depth']['rmse']:.2f} | {k['hits']}/{k['misses']}/{k['false_alarms']} | "
+              f"{k['csi']:.2f} | {c['arrival_time_s']['bias'] / 3600:.1f} | "
+              f"{c['peak_time_s']['bias'] / 3600:.1f} | {r['mass_error_m3']:.1e} | {r['wall_time_s'] / 60:.0f} |")
+
+
+def plot_gaemi(h_max, zc, sens, pt, centre, best, tag, hours):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -425,7 +512,7 @@ def plot_gaemi(out, zc, sens, centre, best, tag, res):
     ax = fig.add_subplot(1, 2, 1)
     lo, hi = np.percentile(zc, [1, 99])
     ax.imshow(zc, origin="lower", cmap="Greys", extent=ext, vmin=lo, vmax=hi)
-    im = ax.imshow(np.where(out["h_max"] > 0.1, out["h_max"], np.nan), origin="lower", cmap="Blues",
+    im = ax.imshow(np.where(h_max > 0.1, h_max, np.nan), origin="lower", cmap="Blues",
                    extent=ext, vmin=0, vmax=1.5)
     fig.colorbar(im, ax=ax, label="model peak depth [m] (> 0.1 m)", shrink=0.7)
     for s in sens:
@@ -437,14 +524,14 @@ def plot_gaemi(out, zc, sens, centre, best, tag, res):
     ax.set_xlabel("TWD97 x [km]")
     ax.set_ylabel("TWD97 y [km]")
     top = sorted(sens, key=lambda s: -np.nanmax(s["depth"]))[:8]
-    pt = out["probes"]["t"] / 3600
+    pt = pt / 3600
     for k, s in enumerate(top):
         a = fig.add_subplot(4, 4, 3 + (k // 2) * 4 + k % 2)
         a.plot(s["t"] / 3600, s["depth"], "k.", ms=2, label="sensor")
         a.plot(pt, centre[s["name"]], "b-", lw=1, label="model centre")
-        a.plot(pt, best[s["name"]], "c--", lw=1, label="model best 3x3")
-        a.set_xlim(0, res["hours"])
-        a.set_title(f"{s['name'][-6:]} {s['label'][:10]}", fontsize=7)
+        a.plot(pt, best[s["name"]], "c--", lw=1, label="model street level")
+        a.set_xlim(0, hours)
+        a.set_title(f"{s['name'][-6:]} (bed {zc[cell_of(s['x'], s['y'])]:.2f} m)", fontsize=7)
         a.tick_params(labelsize=6)
         if k == 0:
             a.legend(fontsize=5)
@@ -462,3 +549,12 @@ if __name__ == "__main__":
         # python event.py gaemi [hours] [tide_m] [sewer_mm_h]
         a = [float(x) for x in sys.argv[2:]]
         gaemi(*a)
+    elif sys.argv[1] == "plot":
+        replot(sys.argv[2])
+    elif sys.argv[1] == "score":
+        for tag in sys.argv[2:]:
+            score(tag)
+            replot(tag)
+    elif sys.argv[1] == "table":
+        table(sys.argv[2:])
+        table(sys.argv[2:], "compare_centre_cell")

@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-23
+Last update: 2026-12-24
 
 ## Current progress
 
@@ -51,6 +51,19 @@ Last update: 2026-12-23
   - `catchment.py` builds the bed. Stand-in: Copernicus GLO-30 (a DSM). It shows 363 mm of
     closed depressions over the box and a median slope of 0.048: buildings and trees make
     false walls. So a DSM is not usable for urban rain-on-grid. The MOI 20 m DTM is necessary.
+  - Step 3 solver additions (PR 8): forced water level cells ("stage", for the tide) and an
+    "outflow" side (flat ghost bed, outward velocity only). The old "open" side takes water in
+    where the bed rises out of the box (1.8e7 m^3 in the first 1 h run). Tests cover both.
+  - `event.py` conditions the bed (finds the Love River network, opens bridge decks and
+    45-degree channels that touch only at corners), fills the river to sea level, runs Gaemi
+    from the 14 CWA gauges (inverse distance), and compares with the 16 Civil IoT flood sensors
+    in the box (`metrics.py`: peak depth error, CSI, arrival and peak time). Data comes from
+    the data thread: `projects/flood-sim/events/kaemi/` (see its DATA_SOURCES.md; times UTC).
+  - Gaemi runs (README step 3 table). No sewer: arrival 6.4-7.5 h too early, peak bias +0.21 to
+    +0.44 m, no recession. Sewer as a 20 mm/h sink: arrival bias +0.3 h (predicted before the
+    run), peak bias -0.18 m (street level) / +0.01 m (centre cell), CSI 0.81-0.87. The recession
+    is still too slow. Sea level 1.36 m instead of 0.6 m: +0.10 to +0.16 m at riverside sensors.
+    Caveat: 20 mm/h comes from the same sensor data (onset rain rate), so it is a fit.
 
 ## Next steps
 
@@ -58,11 +71,11 @@ Last update: 2026-12-23
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
 3. Add `lbfgs_iters` to the run JSON in `pinn.py`.
 4. Start a seed study for the PINN runs. Each setting has one seed only.
-5. Flood simulator step 3: still missing the Civil IoT history for July 2024 (flood sensors and
-   rain; history.colife.org.tw has an expired certificate, TGOS blocks this machine), the tide
-   level at the Love River mouth, and Love River water levels. Then run the Gaemi event.
+5. Flood simulator step 3: get the Kaohsiung tide series (CWA CODIS) and the Love River stage
+   (Kaohsiung City Water Resources Bureau) for July 2024. Then replace the constant sea level.
+6. Flood simulator step 3: check the carved bridge cells against a bridge map. Find the
+   Kaohsiung sewer design rain intensity and replace the 20 mm/h guess.
    Optional: run EA Test 2 at 5 m to confirm the point 5 grid trend.
-6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
 ## Open questions
@@ -70,10 +83,14 @@ Last update: 2026-12-23
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
 - How many seeds are necessary to show a real difference between the PINN settings?
 - Which Docker images to use for OpenFOAM and SU2? Not decided.
-- Flood simulator: where exactly in Sanmin did the sensors record water during Gaemi? This sets the box.
-- Flood simulator: tide level at the Love River outlet in July 2024? Not confirmed.
-- Flood simulator: the box has no sewers and cuts across drainage. How to set the boundaries?
-- Flood simulator: which coordinate system does the 20 m DTM use? Read the header file.
+- Flood simulator: tide level at the Love River outlet in July 2024? Not confirmed. NCDR gives
+  a 136 cm peak at the Kaohsiung tide station, datum not stated. The runs use 0.6 m and 1.36 m.
+- Flood simulator: are the 1.44 m (FL0002) and 1.36 m (FL0003) sensor peaks real or sensor
+  saturation? Not checked.
+- Flood simulator: the rain archive is third-party (CWA CODIS via GitHub). Is each value the
+  hour that ends at the time stamp? Not verified against the official download.
+- Flood simulator: the Love River channel depth below the LiDAR water surface is not in the DTM.
+  `condition_bed(depth=...)` can lower it, but no survey value is known.
 - Flood simulator: how long can a planner wait for one result? This decides how much speed-up is necessary.
 - Flood simulator: is the 0.5% rain-film error the kinematic-wave reference itself? A full SWE reference would confirm it.
 - Flood simulator: why does ANUGA (DE0) keep the rain film at rest for the first 600 s? Not explained.
@@ -100,6 +117,9 @@ Last update: 2026-12-23
 - Flood simulator default is order 2 (CFL 0.25). Order 1 stays as an option and in the tests.
   Reason: order 1 fails for thin rain-fed films when S dx / h > 1, which is normal on a 20 m grid.
 - EA benchmark data: download with checksum to `projects/flood-sim/data/`. Do not commit it.
+- Flood simulator step 3: Kaohsiung Sanmin / Love River box and Typhoon Gaemi (SITE_SELECTION.md).
+  Sewers are a uniform loss rate ("sink"), not pipes. Box edges are "outflow". The sea level at
+  the river mouth is a constant assumption until the tide series arrives.
 - Flood simulator, first user: urban planners (decided by Archi, 2026-12-23).
   They compare scenarios, for example with and without a detention pond.
   So version 1 must show two scenarios side by side and a depth difference map.

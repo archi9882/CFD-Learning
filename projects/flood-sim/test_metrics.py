@@ -65,3 +65,16 @@ def test_rain_field_idw_and_hours():
     f = two(10.0)
     assert f[0, 0] > 0.99 * 1e-5 and f[-1, -1] < 0.01 * 1e-5
     assert np.allclose(two(5000.0), 0.0)                    # b missing: only a (0 mm) counts
+
+
+def test_river_network_opens_a_diagonal_channel():
+    """A 45-degree channel touches only at corners. Each corner contact gets one carved cell."""
+    z = np.full((10, 10), 3.0)
+    for k in range(10):
+        z[k, k] = 0.1                              # diagonal channel from the south-west corner
+    channel, carve, report = event.river_network(z, level=0.8, min_size=3)
+    assert channel.sum() == 10
+    assert carve.sum() == 9                        # one face link per corner contact
+    zc, wet, info = event.condition_bed(z, min_size=3)
+    filled = __import__("catchment").fill_depressions(zc)
+    assert np.allclose(filled[wet], zc[wet])       # no closed pits left along the channel
