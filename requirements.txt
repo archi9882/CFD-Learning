@@ -2,6 +2,7 @@
 numpy
 scipy
 matplotlib
+pytest
 
 # PINN (projects/pinn-cavity/pinn.py), TensorFlow backend, CPU only
 deepxde
