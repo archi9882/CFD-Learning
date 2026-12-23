@@ -1,12 +1,14 @@
 """Verification gates 1 and 2a: core tests, analytic dam breaks, speed benchmark.
 
 Gate 1 (core):     lake at rest with dry islands; mass budget in a closed and an open basin.
-Gate 2a (analytic): Ritter (dry bed) and Stoker (wet bed) dam breaks, SWASHES set-up:
+Gate 2a (analytic): Ritter (dry bed) and Stoker (wet bed) dam breaks, for order 1 and 2, SWASHES set-up:
                     L = 10 m, dam at x0 = 5 m, hL = 0.005 m, hR = 0 or 0.001 m, t = 6 s.
                     Flat frictionless bed. Grid study nx = 100 ... 3200.
                     Error: L1 norm of h, e = sum |h - h_exact| dx  [m^2].
                     Observed order p = log2(e(2dx) / e(dx)).
-Speed:              cell updates per second on a 250 x 250 grid (the 5 km / 20 m size).
+Speed:              cell updates per second on a 250 x 250 grid (the 5 km / 20 m size), both orders,
+                    NumPy and Numba backends.
+Gate 1 runs with the default order 2. test_core.py checks gate 1 for both orders.
 
 Outputs: results/verification.json, figures/1_lake_at_rest.png, figures/2_rain_basin.png,
          figures/3_dambreak_profiles.png, figures/4_dambreak_convergence.png
@@ -32,11 +34,11 @@ BC_1D = {"west": "open", "east": "open", "south": "wall", "north": "wall"}
 GRIDS = [100, 200, 400, 800, 1600, 3200]
 
 
-def dambreak(nx, hR, t=6.0, L=10.0, x0=5.0, hL=0.005):
+def dambreak(nx, hR, order, t=6.0, L=10.0, x0=5.0, hL=0.005):
     dx = L / nx
     x = (np.arange(nx) + 0.5) * dx
     h0 = np.where(x < x0, hL, hR)[None, :]
-    out = swe2d.run(h0, 0 * h0, 0 * h0, 0 * h0, dx, dx, t, BC_1D)
+    out = swe2d.run(h0, 0 * h0, 0 * h0, 0 * h0, dx, dx, t, BC_1D, order=order)
     exact = ritter(x, t, hL, x0)[0] if hR == 0 else stoker(x, t, hL, hR, x0)[0]
     return x, out, exact, dx * np.abs(out["h"][0] - exact).sum()
 
@@ -95,19 +97,22 @@ plt.close(fig)
 fig, ax = plt.subplots(1, 2, figsize=(11, 4))
 conv = {}
 for j, (name, hR) in enumerate((("ritter", 0.0), ("stoker", 0.001))):
-    errs, clips, merrs = [], [], []
-    for nx in GRIDS:
-        x, out, exact, e = dambreak(nx, hR)
-        errs.append(e)
-        clips.append(out["volumes"]["clip"])
-        merrs.append(out["mass_error"])
-        if nx == 400:
-            ax[j].plot(x, exact, "k-", lw=1.5, label="exact")
-            ax[j].plot(x, out["h"][0], "C0.", ms=2.5, label="solver, nx = 400")
-    p = [np.log2(errs[i - 1] / errs[i]) for i in range(1, len(errs))]
-    conv[name] = {"nx": GRIDS, "l1_error_m2": errs, "observed_order": p,
-                  "clip_volume_m2": clips, "mass_error_m2": merrs}
-    print(name, "L1:", ["%.3e" % e for e in errs], "p:", ["%.2f" % q for q in p])
+    conv[name] = {}
+    for order in (1, 2):
+        errs, clips, merrs = [], [], []
+        for nx in GRIDS:
+            x, out, exact, e = dambreak(nx, hR, order)
+            errs.append(e)
+            clips.append(out["volumes"]["clip"])
+            merrs.append(out["mass_error"])
+            if nx == 400:
+                if order == 1:
+                    ax[j].plot(x, exact, "k-", lw=1.5, label="exact")
+                ax[j].plot(x, out["h"][0], f"C{order - 1}.", ms=2.5, label=f"order {order}, nx = 400")
+        p = [float(np.log2(errs[i - 1] / errs[i])) for i in range(1, len(errs))]
+        conv[name][f"order{order}"] = {"nx": GRIDS, "l1_error_m2": errs, "observed_order": p,
+                                       "clip_volume_m2": clips, "mass_error_m2": merrs}
+        print(name, f"order {order} L1:", ["%.3e" % e for e in errs], "p:", ["%.2f" % q for q in p])
     ax[j].set_title(f"{name.capitalize()} dam break, t = 6 s")
     ax[j].set_xlabel("x [m]")
     ax[j].set_ylabel("h [m]")
@@ -119,14 +124,14 @@ res["dambreak"] = conv
 
 fig, ax = plt.subplots(figsize=(5.5, 4))
 dxs = 10.0 / np.array(GRIDS)
-for name, mk in (("ritter", "o-"), ("stoker", "s-")):
-    ax.loglog(dxs, conv[name]["l1_error_m2"], mk, label=name)
-e0 = conv["stoker"]["l1_error_m2"][0]
-ax.loglog(dxs, e0 * dxs / dxs[0], "k--", lw=0.8, label="slope 1")
-ax.loglog(dxs, e0 * np.sqrt(dxs / dxs[0]), "k:", lw=0.8, label="slope 1/2")
+for name, mk in (("ritter", "o"), ("stoker", "s")):
+    for order, ls in ((1, "--"), (2, "-")):
+        ax.loglog(dxs, conv[name][f"order{order}"]["l1_error_m2"], mk + ls, label=f"{name}, order {order}")
+e0 = conv["stoker"]["order1"]["l1_error_m2"][0]
+ax.loglog(dxs, e0 * dxs / dxs[0], "k-", lw=0.6, label="slope 1")
 ax.set_xlabel("dx [m]")
 ax.set_ylabel("L1 error of h [m^2]")
-ax.legend()
+ax.legend(fontsize=7)
 ax.set_title("Grid convergence")
 fig.tight_layout()
 fig.savefig("figures/4_dambreak_convergence.png", dpi=120)
@@ -135,9 +140,19 @@ plt.close(fig)
 # ---- Speed -----------------------------------------------------------------
 z = np.zeros((250, 250))
 h = 1.0 + 0.5 * np.exp(-((np.indices(z.shape) - 125) ** 2).sum(0) / 400.0)
-bench = swe2d.run(h, 0 * h, 0 * h, z, 20.0, 20.0, 1e9, max_steps=100, n=0.03)
-res["speed"] = {"grid": [250, 250], "steps": bench["steps"],
-                "cell_updates_per_s": bench["cell_updates_per_s"]}
+res["speed"] = {"grid": [250, 250]}
+backends = ["numpy"] + (["numba"] if swe2d._HAVE_NUMBA else [])
+if swe2d._HAVE_NUMBA:      # compile first, so that the timing does not include the JIT step
+    swe2d.run(h, 0 * h, 0 * h, z, 20.0, 20.0, 1e9, max_steps=2, n=0.03, backend="numba")
+    import numba
+    res["speed"]["numba_threads"] = numba.get_num_threads()
+for backend in backends:
+    for order in (1, 2):
+        bench = swe2d.run(h, 0 * h, 0 * h, z, 20.0, 20.0, 1e9, max_steps=100, n=0.03, order=order,
+                          backend=backend)
+        tag = f"order{order}" if backend == "numpy" else f"numba_order{order}"
+        res["speed"][f"{tag}_cell_updates_per_s"] = bench["cell_updates_per_s"]
+        res["speed"][f"order{order}_cfl"] = 0.45 if order == 1 else 0.25
 print("speed", res["speed"])
 
 with open("results/verification.json", "w") as f:

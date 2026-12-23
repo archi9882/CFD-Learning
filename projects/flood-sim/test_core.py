@@ -13,24 +13,30 @@ from analytic import stoker
 REL_TOL = 1e-12     # relative volume error; machine precision is about 1e-16 per step
 
 
-def test_lake_at_rest_with_dry_islands():
-    out = cases.lake_at_rest()
+ORDERS = pytest.mark.parametrize("order", [1, 2])
+
+
+@ORDERS
+def test_lake_at_rest_with_dry_islands(order):
+    out = cases.lake_at_rest(order=order)
     assert out["dry_fraction"] > 0.05          # the case really has wet/dry fronts
     assert out["max_speed"] < 1e-12
     assert out["max_eta_change"] < 1e-12
     assert out["volumes"]["clip"] == 0.0
 
 
-def test_mass_closed_basin_rain():
-    out = cases.rain_basin()
+@ORDERS
+def test_mass_closed_basin_rain(order):
+    out = cases.rain_basin(order=order)
     assert out["volumes"]["rain"] > 0
     assert abs(out["mass_error"]) / out["volumes"]["rain"] < REL_TOL
     assert out["volumes"]["clip"] == 0.0
     assert out["h"].min() >= 0.0
 
 
-def test_mass_open_slope_rain_infiltration():
-    out = cases.open_slope()
+@ORDERS
+def test_mass_open_slope_rain_infiltration(order):
+    out = cases.open_slope(order=order)
     assert out["volumes"]["boundary"] < 0       # water leaves through the open side
     assert out["volumes"]["infil"] > 0
     assert abs(out["mass_error"]) / out["volumes"]["rain"] < REL_TOL
@@ -42,30 +48,112 @@ def test_friction_cannot_reverse_flow():
     hu = np.full((1, 4), 0.05)                 # 5 m/s in 1 cm of water: huge friction
     z = np.zeros_like(h)
     bc = {"west": "open", "east": "open", "south": "wall", "north": "wall"}
-    _, hu1, _, _ = swe2d.step(h, hu, 0 * h, z, 0.1, 1.0, 1.0, 1.0, bc)
+    _, hu1, _, _ = swe2d.step(h, hu, 0 * h, z, 0.1, 1.0, 1.0, 1.0, bc, order=1)
     assert np.all(hu1 > 0) and np.all(hu1 < hu)
 
 
-def _stoker_l1(nx):
+def _stoker_l1(nx, order):
     dx = 10.0 / nx
     x = (np.arange(nx) + 0.5) * dx
     h0 = np.where(x < 5.0, 0.005, 0.001)[None, :]
     bc = {"west": "open", "east": "open", "south": "wall", "north": "wall"}
-    out = swe2d.run(h0, 0 * h0, 0 * h0, 0 * h0, dx, dx, 6.0, bc)
+    out = swe2d.run(h0, 0 * h0, 0 * h0, 0 * h0, dx, dx, 6.0, bc, order=order)
     return dx * np.abs(out["h"][0] - stoker(x, 6.0, 0.005, 0.001, 5.0)[0]).sum()
 
 
-def test_stoker_error_falls_with_refinement():
-    assert _stoker_l1(200) < 0.8 * _stoker_l1(100)
+@ORDERS
+def test_stoker_error_falls_with_refinement(order):
+    assert _stoker_l1(200, order) < 0.8 * _stoker_l1(100, order)
 
 
-def test_lake_test_detects_missing_bed_slope(monkeypatch):
+@ORDERS
+def test_lake_test_detects_missing_bed_slope(monkeypatch, order):
     """Mutation check: remove the hydrostatic reconstruction. The lake must start to move."""
-    original = swe2d._face_fluxes
-
-    def broken(hp, zp, up, vp, axis):
-        return original(hp, np.zeros_like(zp), up, vp, axis)   # solver no longer sees the bed
-
-    monkeypatch.setattr(swe2d, "_face_fluxes", broken)
-    out = cases.lake_at_rest(t_end=60.0)
+    monkeypatch.setattr(swe2d, "_pad_bed", lambda z, bc: np.zeros((z.shape[0] + 2, z.shape[1] + 2)))
+    out = cases.lake_at_rest(t_end=60.0, order=order)
     assert out["max_speed"] > 1e-3
+
+
+def test_friction_decay_is_exact():
+    """For constant h the semi-implicit friction update equals the exact solution."""
+    h0, u0, n, T = 1.0, 2.0, 0.03, 600.0
+    h = np.full((3, 3), h0)
+    bc = {s: "open" for s in swe2d.SIDES}
+    out = swe2d.run(h, h * u0, 0 * h, 0 * h, 1e5, 1e5, T, bc=bc, n=n, dt_max=30.0, order=1)
+    exact = u0 / (1 + swe2d.G * n ** 2 * u0 * T / h0 ** (4 / 3))
+    assert abs(out["hu"][0, 0] / out["h"][0, 0] - exact) / exact < 1e-13
+
+
+def test_uniform_flow_matches_discrete_steady_state():
+    """Slope S, Manning n, inflow q: the first-order solver must reach the predicted discrete state."""
+    from verify_friction import discrete_steady
+    S, n, q, L, dx = 1e-3, 0.03, 1.0, 5000.0, 50.0
+    nx = int(L / dx)
+    x = (np.arange(nx) + 0.5) * dx
+    z = (S * (L - x))[None, :]
+    h_n = (n * q / np.sqrt(S)) ** 0.6
+    bc = {"west": "wall", "east": "open", "south": "wall", "north": "wall"}
+    inflow = lambda t: ((np.array([0]), np.array([0])), q * dx)
+    out = swe2d.run(np.full_like(z, h_n), q + 0 * z, 0 * z, z, dx, dx, 40000.0,
+                    bc=bc, n=n, inflow=inflow, order=1)
+    h_d, qc_d = discrete_steady(S, n, q, dx)
+    mid = slice(nx // 3, 2 * nx // 3)
+    assert np.abs(out["h"][0, mid] - h_d).max() < 1e-9
+    assert np.abs(out["hu"][0, mid] - qc_d).max() < 1e-9
+
+
+BCS = [{s: "wall" for s in swe2d.SIDES},
+       {"west": "open", "east": "wall", "south": "open", "north": "wall"}]
+
+
+@pytest.mark.parametrize("bc", BCS)
+@ORDERS
+def test_numba_rhs_matches_numpy(bc, order):
+    """The Numba kernel must reproduce the NumPy reference on random wet/dry states."""
+    pytest.importorskip("numba")
+    rng = np.random.default_rng(3)
+    z = cases.bumpy_bed(30, 20, 20.0, seed=4)
+    h = np.maximum(0.0, 0.6 - z) + 0.01 * rng.random(z.shape) * (z < 0.6)
+    hu = 0.1 * rng.standard_normal(z.shape) * h
+    hv = 0.1 * rng.standard_normal(z.shape) * h
+    zp = swe2d._pad_bed(z, bc)
+    a = swe2d._rhs(h, hu, hv, zp, 20.0, 15.0, bc, order, "numpy")
+    b = swe2d._rhs(h, hu, hv, zp, 20.0, 15.0, bc, order, "numba")
+    for x, y in zip(a[:3], b[:3]):
+        assert np.abs(x - y).max() < 1e-14
+    assert abs(a[3] - b[3]) < 1e-12
+
+
+@ORDERS
+def test_numba_run_matches_numpy(order):
+    """Whole run with rain, friction and wet/dry: both backends give the same depths."""
+    pytest.importorskip("numba")
+    a = cases.rain_basin(t_end=1200.0, order=order, backend="numpy")
+    b = cases.rain_basin(t_end=1200.0, order=order, backend="numba")
+    assert a["steps"] == b["steps"]
+    assert np.abs(a["h"] - b["h"]).max() < 1e-12
+    assert abs(b["mass_error"]) / b["volumes"]["rain"] < REL_TOL
+
+
+@ORDERS
+def test_froude_similarity(monkeypatch, order):
+    """A dam break over a bump with dry cells, and its copy at length scale s.
+
+    bed, h and dx times s, t times sqrt(s), n times s^(1/6). The discrete scheme has no
+    other scale, so h_s / s must equal h at the same scaled time. H_DRY is a length: it
+    must be scaled too (EA Test 6A without this gives 7.8e-4 m difference).
+    """
+    s = 20.0
+    nx, ny, dx = 60, 12, 0.1
+    x = (np.arange(nx) + 0.5) * dx
+    z = np.tile(0.05 * np.exp(-((x - 4.0) / 0.4) ** 2), (ny, 1))
+    z[3:6, 40:44] = 1.0                                   # a block that stays dry
+    h = np.where(x[None, :] < 2.0, 0.3, 0.0) * np.ones((ny, 1))
+    h = np.maximum(h - z, 0.0)
+    zero = np.zeros_like(h)
+    a = swe2d.run(h, zero, zero, z, dx, dx, 2.0, n=0.01, order=order, backend="numpy")
+    monkeypatch.setattr(swe2d, "H_DRY", swe2d.H_DRY * s)
+    b = swe2d.run(h * s, zero, zero, z * s, dx * s, dx * s, 2.0 * s ** 0.5, n=0.01 * s ** (1 / 6),
+                  order=order, backend="numpy")
+    assert a["steps"] == b["steps"]
+    assert np.abs(b["h"] / s - a["h"]).max() < 1e-12
