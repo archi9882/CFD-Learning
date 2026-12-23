@@ -33,7 +33,7 @@ Last update: 2026-12-23
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
 - How many seeds are necessary to show a real difference between the PINN settings?
 - Which Docker images to use for OpenFOAM and SU2? Not decided.
-- Flood simulator: who is the user, and which catchment comes first? Not decided.
+- Flood simulator: which catchment comes first? Not decided.
 - Flood simulator: which coordinate system does the 20 m DTM use? Read the header file.
 
 ## Key decisions
@@ -47,3 +47,7 @@ Last update: 2026-12-23
 - Docker is for OpenFOAM and SU2 work later. It is not set up now.
 - Flood simulator proposal: own finite volume solver first, then a check against ANUGA.
   Add an FNO only if the validated solver is too slow. Archi has not approved this proposal yet.
+- Flood simulator, first user: urban planners (decided by Archi, 2026-12-23).
+  They compare scenarios, for example with and without a detention pond.
+  So version 1 must show two scenarios side by side and a depth difference map.
+  Emergency responders are the candidate user for version 2. Only they need fast answers, so an FNO waits until then.
