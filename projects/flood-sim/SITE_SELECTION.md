@@ -51,9 +51,11 @@ centre (script output, December 2026). "Not confirmed" means that I did not find
 - Cost: the Love River ends in a tidal harbour. The outlet needs a water-level boundary.
   The tide level for July 2024 is not confirmed yet.
 
-The exact box (5 x 5 km) will be set after the sensor history shows where the sensors
-recorded water. Data needed: the MOI 20 m DTM for Kaohsiung (not Tainan), and the Civil IoT
-history for July 2024.
+Box (set 2026-12-23): TWD97 x 176000-180980 m, y 2502000-2506980 m (cell centres, 20 m).
+It holds Sanmin, the east part of Gushan and the Love River down to its mouth at the harbour.
+The MOI DTM sheets in the box are LiDAR with original data date 2024-06-28, about four weeks
+before Gaemi. So works after the event cannot be in this DTM.
+The box can move after the sensor history shows where the sensors recorded water.
 
 ## Limits of this comparison
 

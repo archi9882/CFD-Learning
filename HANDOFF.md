@@ -42,8 +42,12 @@ Last update: 2026-12-23
   - Step 3 started. See `projects/flood-sim/SITE_SELECTION.md` (all-Taiwan comparison).
     Recommendation: Kaohsiung Sanmin / Love River basin, Typhoon Gaemi (July 2024).
     The first choice (Yongkang-Rende, Tainan) was rejected: Gaemi caused only 18 flood points
-    there, and the first search covered only southern Taiwan. `catchment.py` still has the
-    Tainan box; change it when the Kaohsiung box is set.
+    there, and the first search covered only southern Taiwan. Box: x 176000-180980,
+    y 2502000-2506980 (cell centres). `catchment.py crop` cut it from the MOI DTM that Archi
+    pushed to branch `data/kaohsiung-dtm` (raw zip; do not merge that branch). The small crop
+    is `projects/flood-sim/inputs/kaohsiung_sanmin_dtm20.asc.gz` (93 KB). LiDAR, original data
+    date 2024-06-28, DTM date 2024-11-30. Closed depressions: 91 mm over the box; most of it is
+    the Love River channel, which LiDAR sees at the water surface or with bridges across it.
   - `catchment.py` builds the bed. Stand-in: Copernicus GLO-30 (a DSM). It shows 363 mm of
     closed depressions over the box and a median slope of 0.048: buildings and trees make
     false walls. So a DSM is not usable for urban rain-on-grid. The MOI 20 m DTM is necessary.
@@ -54,10 +58,9 @@ Last update: 2026-12-23
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
 3. Add `lbfgs_iters` to the run JSON in `pinn.py`.
 4. Start a seed study for the PINN runs. Each setting has one seed only.
-5. Flood simulator step 3: Archi downloads the MOI Kaohsiung 20 m DTM (TGOS blocks this cloud
-   machine, HTTP 403) and the Civil IoT history for July 2024 (history.colife.org.tw has an
-   expired certificate). The live STA API (sta.colife.org.tw) keeps only about one day.
-   Then: run `catchment.py moi <file>`, check Gaemi rain and sensor depths, run the event.
+5. Flood simulator step 3: still missing the Civil IoT history for July 2024 (flood sensors and
+   rain; history.colife.org.tw has an expired certificate, TGOS blocks this machine), the tide
+   level at the Love River mouth, and Love River water levels. Then run the Gaemi event.
    Optional: run EA Test 2 at 5 m to confirm the point 5 grid trend.
 6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
 7. Later: set up Docker for OpenFOAM and SU2 work.
