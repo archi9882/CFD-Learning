@@ -10,6 +10,7 @@ A trusted reference solution must come first.
 | Project | Question | Main result |
 |---|---|---|
 | [pinn-cavity](projects/pinn-cavity/) | Can you trust a PINN on the lid-driven cavity? | Re=100: 9.4% relative L2 error. Re=1000: 89% error (failure). Mean residual is almost the same in both cases, so the residual cannot tell a good solution from a bad one. |
+| [flood-sim](projects/flood-sim/) | Can a small, self-written shallow water solver be trusted for flood scenarios? (version 1, step 1) | Mass and lake-at-rest errors at machine precision (about 1e-16). Dam-break L1 error falls with refinement, observed order 0.60 to 0.84. |
 
 ## Verification chain (pinn-cavity)
 
