@@ -9,7 +9,7 @@ Test 2, filling of floodplain depressions: 2000 m x 2000 m, 4 x 4 depressions ab
     centres every 300 s, final volume.
 Test 4, flood propagation over a flat floodplain: 1000 m x 2000 m, bed z = 0, dry bed,
     inflow along 20 m in the middle of the west side, peak 20 m^3/s, n = 0.05, 5 h.
-    The specified grid is 5 m. We run 20 m and 10 m (the 5 m run is too slow for NumPy).
+    The specified grid is 5 m. We run 20 m, 10 m and 5 m.
     Output: depth and speed at 6 points every 20 s.
 
 The published results exist only as graphs. The reference values in REF_TEST4 are read by
@@ -21,7 +21,7 @@ committed) and checked against the SHA-256 that ANUGA's validation suite also us
 
 Outputs: results/ea_tests.json, figures/8_ea_test4.png, figures/9_ea_test2.png
 Usage (from projects/flood-sim/):
-    python ea_tests.py [test2] [test4]
+    python ea_tests.py [test2] [test4] [test2study]
 """
 import hashlib
 import io
@@ -50,7 +50,7 @@ REF_TEST4 = {1: (0.32, 8), 2: (0.28, 15), 3: (0.23, 27), 4: (0.20, 43), 5: (0.18
 
 def fetch():
     """Download and unpack the EA data set once. Refuse a file with a wrong checksum."""
-    if os.path.isdir(os.path.join(DATA, "Test4")):
+    if all(os.path.isdir(os.path.join(DATA, t)) for t in ("Test2", "Test4", "Test5", "Test6")):
         return
     os.makedirs(DATA, exist_ok=True)
     raw = urllib.request.urlopen(URL).read()
@@ -90,14 +90,27 @@ def read_asc(path):
     return z[::-1], head          # row 0 = south
 
 
-def block_mean(z, head, x0, y0, nx, ny, dx):
-    """Mean of the fine DEM cells inside each model cell (origin x0, y0)."""
+def block_mean(z, head, x0, y0, nx, ny, dx, sample="mean", z_wall=None):
+    """Bed of each model cell (origin x0, y0) from a finer DEM.
+
+    sample="mean": mean of the fine cells inside the model cell.
+    sample="point": the fine cell at the model cell centre (upper-right of the centre).
+    NODATA: a model cell with less than half valid fine cells gets z_wall (a high bed that
+    acts as a wall). Other model cells use the mean of their valid fine cells.
+    """
     c = head["cellsize"]
     f = int(round(dx / c))
     i0 = int(round((x0 - head["xllcorner"]) / c))
     j0 = int(round((y0 - head["yllcorner"]) / c))
-    sub = z[j0:j0 + ny * f, i0:i0 + nx * f]
-    return sub.reshape(ny, f, nx, f).mean(axis=(1, 3))
+    sub = z[j0:j0 + ny * f, i0:i0 + nx * f].reshape(ny, f, nx, f)
+    if sample == "point":
+        return sub[:, f // 2, :, f // 2].copy()
+    valid = np.isfinite(sub).mean(axis=(1, 3))
+    with np.errstate(invalid="ignore"):
+        out = np.nanmean(np.where(np.isfinite(sub), sub, np.nan), axis=(1, 3))
+    if z_wall is not None:
+        out[~(valid >= 0.5)] = z_wall
+    return out
 
 
 def cell_index(px, py, dx):
@@ -128,12 +141,12 @@ def test4(dx):
     return res, pr
 
 
-def test2(dx=20.0):
+def test2(dx=20.0, sample="mean"):
     z2, head = read_asc(os.path.join(DATA, "Test2", "test2DEM.asc"))
     Q = hydrograph(os.path.join(DATA, "Test2", "Test2_BC.csv"))
     pts = read_csv(os.path.join(DATA, "Test2", "Test2output.csv"))
     n = int(2000 / dx)
-    z = block_mean(z2, head, 0.0, 0.0, n, n, dx)
+    z = block_mean(z2, head, 0.0, 0.0, n, n, dx, sample)
     rows = np.arange(int(1900 / dx), n)                              # 100 m south from the NW corner
     cells = (rows, np.zeros_like(rows))
     probes = cell_index(pts[:, 1], pts[:, 2], dx)
@@ -142,7 +155,7 @@ def test2(dx=20.0):
                     probes=probes, probe_dt=300.0)
     pr = out["probes"]
     zp = z[probes]
-    res = {"dx": dx, "wall_s": out["wall_time_s"], "steps": out["steps"],
+    res = {"dx": dx, "bed_sampling": sample, "wall_s": out["wall_time_s"], "steps": out["steps"],
            "inflow_volume_m3": out["volumes"]["inflow"], "final_volume_m3": out["volume_end"],
            "relative_mass_error": abs(out["mass_error"]) / out["volumes"]["inflow"],
            "halvings": out["volumes"]["halvings"], "points": {}}
@@ -168,7 +181,7 @@ if __name__ == "__main__":
         res["test4"] = {"reference_read_by_eye": {str(k): {"peak_depth_m": v[0], "arrival_min": v[1]}
                                                   for k, v in REF_TEST4.items()}, "runs": []}
         fig, ax = plt.subplots(1, 2, figsize=(11, 4))
-        for dx, ls in ((20.0, ":"), (10.0, "-")):
+        for dx, ls in ((20.0, ":"), (10.0, "--"), (5.0, "-")):
             r, pr = test4(dx)
             res["test4"]["runs"].append(r)
             print(f"test4 dx={dx:g}: wall {r['wall_s']:.0f} s, mass err {r['relative_mass_error']:.1e}")
@@ -178,11 +191,11 @@ if __name__ == "__main__":
                       f"arrival {p['arrival_min_h_gt_1cm']} min (ref ~{ref[1]})")
             for k in range(6):
                 ax[0].plot(pr["t"] / 60, pr["h"][:, k], ls, color=f"C{k}",
-                           label=f"point {k + 1}" if dx == 10.0 else None)
+                           label=f"point {k + 1}" if dx == 5.0 else None)
                 ax[1].plot(pr["t"] / 60, pr["speed"][:, k], ls, color=f"C{k}")
         for k, (hp, ta) in REF_TEST4.items():
             ax[0].plot([240], [hp], "x", color=f"C{k - 1}")
-        ax[0].set_title("EA Test 4: depth (solid 10 m, dotted 20 m; x = report, by eye)")
+        ax[0].set_title("EA Test 4: depth (solid 5 m, dashed 10 m, dotted 20 m; x = report)")
         ax[0].set_xlabel("t [min]")
         ax[0].set_ylabel("h [m]")
         ax[0].legend(fontsize=7)
@@ -215,6 +228,18 @@ if __name__ == "__main__":
         fig.tight_layout()
         fig.savefig("figures/9_ea_test2.png", dpi=120)
         plt.close(fig)
+    if "test2study" in which:
+        # Point 5 fills about 5 h earlier than in the full models. Guess: the 20 m block mean
+        # changes the sills between depressions. Test: finer grid, and point sampling.
+        res["test2_point5_study"] = {}
+        for dx, sample in ((20.0, "point"), (10.0, "mean")):
+            r = test2(dx, sample)[0]
+            res["test2_point5_study"][f"{dx:g}m_{sample}"] = r
+            p = r["points"]
+            print(f"test2 dx={dx:g} {sample}: wall {r['wall_s']:.0f} s, mass err {r['relative_mass_error']:.1e}")
+            for k in (4, 5, 6, 8):
+                print(f"   point {k}: arrival {p[k]['arrival_h_rise_1cm']} h, 24 h {p[k]['level_24h_m']:.3f}, "
+                      f"48 h {p[k]['final_level_m']}")
     old = json.load(open(path)) if os.path.exists(path) else {}   # read late: runs may overlap
     old.update(res)
     with open(path, "w") as f:

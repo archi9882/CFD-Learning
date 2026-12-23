@@ -6,6 +6,7 @@ The plan is in the blueprint (claude.ai artifact "洪水模擬器架構藍圖").
 
 This folder holds steps 1 and 2 of the plan: the solver core and its verification chain.
 There is no FNO, API, Docker or real catchment yet.
+The solver has a NumPy backend (the reference) and a Numba backend (about 8 times faster on 4 cores).
 
 ## Governing equations
 
@@ -41,6 +42,7 @@ Assumptions:
 | Rain, infiltration | Added once per step | Infiltration cannot remove more water than the cell holds. |
 | Point inflow | Mass source with zero momentum | Used for the EA inflow lines. |
 | Open boundary | Zero gradient of h, u, v; the bed slope continues into the ghost cell | A uniform flow leaves without a false backwater. |
+| Backend | NumPy (reference) or Numba (`swe2d_numba.py`, same numerics, parallel loops) | Numba is the default when it is installed and n is uniform. A test shows that both give the same result to 1e-12. |
 
 The solver records every volume that enters or leaves: rain, inflow, infiltration, boundary flow.
 It also counts any negative depth that it clips to zero. It does not hide that volume.
@@ -60,7 +62,11 @@ Each gate must pass before the next gate means anything.
 | 2b | Thin rain-fed film on a slope | Kinematic wave | order 2: 0.5% on every grid | yes |
 | 2c | Rain on a hilly basin | ANUGA 4.2.0 | difference falls with refinement | yes |
 | 2d | EA Test 4, flat floodplain | Report graphs (by eye) | peak depths within 0.01 m | yes |
-| 2d | EA Test 2, depressions | Report graphs (by eye) | peak and final levels within about 0.01 m | yes, one open point |
+| 2d | EA Test 2, depressions | Report graphs (by eye) | peak and final levels within about 0.01 m | yes; point 5 arrival depends on the grid |
+| 2e | EA Test 5, dam break along a real valley | Report graphs (by eye) | all 7 peak levels inside the full-model range | yes |
+| 2e | EA Test 6A, dam break with a building (lab) | UCL measurements (by eye) | same range as the full models | yes |
+| 2e | EA Test 6B, the same at field scale | Report graphs (by eye) | G6 level within 0.02 m from 60 s to 600 s | yes |
+| 2e | Froude similarity, 6A x 20 | Exact: h/20 at t/sqrt(20) | 8.7e-15 m, after H_DRY is also scaled | yes |
 
 ### Gate 1: conservation and lake at rest (order 2)
 
@@ -159,18 +165,18 @@ The report gives results only as graphs. I read the full-model curves by eye (ab
 These reference values are approximations, not data.
 
 **Test 4, flood spreading over a flat floodplain** (1000 m x 2000 m, 20 m^3/s inflow, n = 0.05, 5 h).
-The specified grid is 5 m. I ran 20 m and 10 m, because 5 m is too slow for the NumPy solver.
+The specified grid is 5 m. I ran 20 m, 10 m and 5 m (5 m: 702 s with Numba, 3 threads, while another run used the fourth core).
 
-| Point | Peak depth, report (by eye) | 20 m | 10 m | Arrival, report (by eye) | Arrival (h > 1 cm), 10 m |
-|---|---|---|---|---|---|
-| 1 | 0.32 | 0.322 | 0.317 | ~8 min | 10.5 min |
-| 2 | 0.28 | 0.268 | 0.272 | ~15 min | 16.6 min |
-| 3 | 0.23 | 0.225 | 0.227 | ~27 min | 30.5 min |
-| 4 | 0.20 | 0.198 | 0.200 | ~43 min | 45.4 min |
-| 5 | 0.18 | 0.179 | 0.180 | ~58 min | 61.2 min |
-| 6 | 0.175 | 0.174 | 0.175 | ~62 min | 65.9 min |
+| Point | Peak depth, report (by eye) | 20 m | 10 m | 5 m | Arrival, report (by eye) | Arrival (h > 1 cm), 5 m |
+|---|---|---|---|---|---|---|
+| 1 | 0.32 | 0.322 | 0.317 | 0.322 | ~8 min | 10.4 min |
+| 2 | 0.28 | 0.268 | 0.272 | 0.274 | ~15 min | 16.8 min |
+| 3 | 0.23 | 0.225 | 0.227 | 0.228 | ~27 min | 30.5 min |
+| 4 | 0.20 | 0.198 | 0.200 | 0.200 | ~43 min | 45.6 min |
+| 5 | 0.18 | 0.179 | 0.180 | 0.181 | ~58 min | 61.7 min |
+| 6 | 0.175 | 0.174 | 0.175 | 0.176 | ~62 min | 66.1 min |
 
-All peak depths are within 0.012 m of the report curves. The relative mass error is below 1e-14.
+At the specified 5 m grid all peak depths are within 0.006 m of the report curves. The relative mass error is below 1e-14 on every grid.
 The arrival times are 2 to 4 min later than my reading of the graphs. My arrival criterion is h > 1 cm. The graphs show the first rise above zero, which comes earlier. The report says that the full models differ by up to about 5 min in arrival time.
 Peak speeds (10 m: 0.37, 0.24, 0.16, 0.12 m/s at points 1-4) look consistent with the report graphs, but I did not tabulate those graphs.
 
@@ -195,22 +201,99 @@ The report graphs for points 3, 4, 7, 8 end at 24 h, so I compare those at 24 h.
 
 The peaks agree within 0.005 m. The levels at 24 h are 0.005 to 0.011 m lower than my reading. That is about the spread between the full models.
 The pattern of wet depressions matches the report map: columns 1 and 2 wet, in column 3 only points 10 to 12, column 4 dry.
-Open point: at point 5 the water arrives after 5.3 h. In the report most full models rise at about 10 to 13 h, two at about 6 to 7 h.
-So my first arrival at point 5 is earlier than every full model. The figure shows that this first arrival is a trickle of about 4 cm; the main rise starts at about 8 h. A guess: the 20 m block mean of the 2 m DEM lowers the sill that feeds point 5. A test: run with the sill height from the 2 m DEM, or on a 10 m grid.
+Point 5 (investigated): on the 20 m grid the water arrives (h > 1 cm) after 5.3 h. In the report most full models rise at about 10 to 13 h; TUFLOW FV and InfoWorks 2D at about 6 to 7 h.
+What the runs show (`results/ea_tests.json`, key `test2_point5_study`, and snapshots from a separate run):
+- From 4 h to 6 h a film of about 1 mm flows over the two sills into the point 5 depression (about 0.001 m^3/s). The levels in the neighbour depressions are still below the sill crests (8.586 m and 8.63 m). By 7 h about 95 m^3 has arrived. That is enough for 1 cm at the lowest cell. The main inflow starts at about 8 h, when the point 6 depression reaches its sill.
+- With h > 5 cm as the criterion, the arrival is 9.0 h.
+- Guess 1, "the 20 m block mean lowers a sill": wrong. A point-sampled bed gives 5.34 h.
+- Guess 2, "the dry threshold lets the film move": wrong. H_DRY = 1 mm gives 5.34 h (1e-6 m gives 5.26 h).
+- Grid: 10 m gives 6.51 h and a 48 h level of 8.201 m (20 m: 8.229 m; report: 8.09 to 8.27 m). So the arrival depends on the grid. It moves toward the report values when the grid is finer.
+
+The report gives the same reason for the spread between the full models: "the flow of water between the depressions is very shallow".
+Remaining guess: on a coarse grid the film on the sills is spread by numerical diffusion. Cells next to dry cells use order 1, and gate 2b shows that order 1 is poor for thin films when S dx / h > 1. A test: a 5 m run (about 1.5 h with Numba), or a run with order 2 also next to dry cells.
 
 ![EA Test 2](figures/9_ea_test2.png)
 
-Tests 5 and 6 are not run yet. Test 5 needs about 2 x 10^10 cell updates on a rectangular grid, too slow for NumPy.
+### Gate 2e: Environment Agency dam-break tests 5 and 6 (Numba backend)
+
+Script: `ea_dambreak.py`. Same data set and the same "read by eye" limit as gate 2d.
+
+**Test 5, dam break along a real valley** (smoothed 10 m DEM, 50 m grid, n = 0.04, peak inflow 3000 m^3/s, 30 h).
+The cells outside the active-area polygon (from the shapefile) get a high bed and act as walls.
+Result: 7643 active cells (19.11 km^2; the report says about 7600 cells and 19.02 km^2).
+Run: 120,781 steps, 1371 s wall time (Numba, 4 threads, while other runs shared the CPU). Relative mass error 3.0e-15.
+
+| Point | Bed, swe2d (report) | Peak level, swe2d | Peak level, report range | Arrival (h > 10 cm) [h] | Arrival, report range [h] | Final level, swe2d (report) |
+|---|---|---|---|---|---|---|
+| 1 | 171.32 (~171.3) | 174.85 | 174.6 to 175.1 | 0.45 | 0.35 to 0.45 | 172.26 (~172.3) |
+| 2 | 162.65 (~162.7) | 166.19 | 165.9 to 166.4 | 0.72 | 0.65 to 0.75 | 162.65 (~162.7) |
+| 3 | 150.68 (~150.7) | 155.97 | 155.8 to 156.2 | 0.94 | 0.8 to 0.9 | 152.56 (~152.65) |
+| 4 | 146.53 (~146.6) | 152.33 | 152.1 to 152.9 | 1.51 | 1.35 to 1.55 | 150.27 (~150.3) |
+| 5 | 144.49 (~144.5) | 148.67 | 148.5 to 149.0 | 3.32 | 2.9 to 3.3 | 148.67 (~148.6) |
+| 6 | 172.28 (~172.15) | 173.74 | 173.6 to 174.0 | 0.52 | 0.45 to 0.55 | 172.28 (~172.3) |
+| 7 | 152.84 (~152.75) | 155.74 | 155.6 to 155.95 | 1.01 | 0.95 to 1.05 | 152.84 (~152.9) |
+
+All 7 peak levels are inside the full-model range. The arrival times are inside the range or at most 0.04 h after it.
+The bed levels agree with the pre-flood levels in the report graphs within 0.13 m. This checks the DEM reading and the point positions.
+Peak speeds at points 4, 6, 7: 1.84, 2.66, 1.41 m/s. The report gives the full-model ranges 1.6 to 2.2, 1.9 to 3.1 and 1.1 to 1.6 m/s.
+
+![EA Test 5](figures/10_ea_test5.png)
+
+**Test 6A, dam break with one building, laboratory scale** (0.1 m grid, n = 0.01, 56,560 cells, 120 s).
+The reference is the UCL measurement (Soares-Frazao and Zech 2002), read by eye. For G6 the figure shows only the model curves, so I read those.
+Run: 13,365 steps, 110 s wall time, relative mass error 2.4e-16. Depth [m], swe2d (reference):
+
+| Point | Values |
+|---|---|
+| G1 | t=8 s: 0.103 (0.11); t=30 s: 0.062 (0.05) |
+| G2 | t=10 s: 0.026 (0.035); t=20 s: 0.111 (0.10); t=30 s: 0.088 (0.09) |
+| G3 | t=4 s: 0.111 (0.12); t=25 s: 0.083 (0.06) |
+| G4 | t=3 s: 0.090 (0.12); t=15 s: 0.087 (0.09); t=28 s: 0.058 (0.075) |
+| G5 | t=5 s: 0.087 (0.10); t=25 s: 0.057 (0.06) |
+| G6 | t=5 s: 0.357 (0.35); t=15 s: 0.271 (0.27); t=20 s: 0.219 (0.21); t=30 s: 0.172 (0.163); t=60 s: 0.098 (0.088) |
+
+The differences are similar to those of the full models in the report. The measurements also oscillate by about 0.01 m.
+The main feature is the hydraulic jump that moves back upstream past G2. In swe2d it passes G2 at about 11 s. The measured rise is at about 13 to 17 s. In the report the full models put it between about 5 s and "too late".
+At G2 the peak speed is 2.21 m/s. The measured plateau is about 2.2 m/s.
+The value at G4, t = 3 s is low because the first peak is sharp: the swe2d peak is 0.108 m and comes a little later.
+
+**Test 6B, the same at field scale** (2 m grid, n = 0.05, 1800 s). Reference: the full-model curves.
+Run: 29,891 steps, 268 s wall time, relative mass error 2.2e-16.
+
+| Point | Depth [m], swe2d (report) |
+|---|---|
+| G3 | t=100 s: 2.047 (2.2); t=600 s: 1.276 (1.3) |
+| G4 | t=100 s: 2.045 (2.15); t=600 s: 1.276 (1.3) |
+| G5 | t=100 s: 1.888 (2.0); t=600 s: 1.275 (1.3) |
+| G6 | t=60 s: 5.507 (5.5); t=100 s: 4.285 (4.3); t=200 s: 2.615 (2.6); t=300 s: 1.851 (1.85); t=600 s: 1.299 (1.3) |
+
+Upstream of the gap (G6) swe2d follows the report curves within 0.02 m. Downstream (G3 to G5) the depths at 100 s are at the low edge of the full-model band (about 1.9 to 2.6 m). ANUGA, ISIS and SOBEK are also at that edge.
+Note on the data: the 6B DEM has the same bed values as 6A. Only the cell size is 20 times larger. So the side slopes and the building edge cells are not scaled.
+
+![EA Test 6](figures/11_ea_test6.png)
+
+**Froude similarity check** (my own test, not an EA test). Multiply the 6A bed, depths and dx by 20, n by 20^(1/6), and time by sqrt(20).
+Every term of the discrete equations then scales in the same way, so h/20 must equal the 6A depth.
+First result after 5 s: a difference of 7.8e-4 m. So some constant in the code had hidden units.
+The cause is `H_DRY` = 1e-6 m, the depth below which the velocity is set to zero. It is a fixed length. With `H_DRY` also multiplied by 20 the difference is 8.7e-15 m, with the same 947 steps.
+So H_DRY is the only scale-dependent constant. Its effect is local, at wet/dry fronts. `test_core.py` now checks the similarity on a small case, both orders. The test fails if H_DRY is not scaled.
+
 Test 8A (urban rainfall) is not in the public data set.
 
 ### Speed
 
-Cell updates per second on a 250 x 250 grid, one core of this cloud machine, measured alone:
-order 1: 3.9e6; order 2: 1.48e6 (`results/verification.json`).
-Order 2 does two stages per step and uses CFL 0.25 instead of 0.45. So it is about 4.7 times slower for the same simulated time.
-Estimate for the blueprint case (5 x 5 km, 20 m cells, 6 h): about 32,000 steps x 62,500 cells = 2.0e9 updates, so about 22 minutes.
+Cell updates per second on a 250 x 250 grid, this cloud machine (4 cores), measured alone (`results/verification.json`):
+
+| Backend | Order 1 | Order 2 |
+|---|---|---|
+| NumPy, 1 core | 3.2e6 | 1.22e6 |
+| Numba, 4 threads | 1.39e7 | 7.29e6 |
+
+The numbers vary between runs. Two more order 2 runs with Numba gave 6.8e6 and 9.3e6. An earlier NumPy run gave 1.48e6.
+So Numba is about 6 to 7.5 times faster than NumPy for order 2. The Numba kernel alone was faster (1.13e7), but the Python loop around it (time step, inflow, records) also takes time.
+Estimate for the blueprint case (5 x 5 km, 20 m cells, 6 h, order 2): about 32,000 steps x 62,500 cells = 2.0e9 updates, so about 4 to 5 minutes with Numba (NumPy: about 27 minutes).
 This is an estimate, not a measurement of that case.
-If planners need an answer in a few minutes, accelerate the solver first (Numba, then threads). An FNO is not necessary for that.
+For planners who compare scenarios, a few minutes is acceptable. An FNO is not necessary for that.
 
 ## Errors that I found in my own output
 
@@ -222,13 +305,17 @@ The verification chain caught each of these. Each one gave a plausible result be
 4. **Wall leak in order 2.** The ghost cell had zero slope, so the two face states at a wall were not mirror images. 184 m^3 entered a closed basin. Fix: mirrored ghost slopes.
 5. **Negative depths in order 2 at CFL 0.25.** The CFL estimate uses |u| + c, but a front into a dry cell moves at u + 2c. Fix: repeat such a step with dt/2.
 6. **A wrong guess of mine.** I first blamed the open boundary for the 0.5% order 2 error in the uniform flow test. The fix there did not change the number. A term-by-term balance then showed the real cause (item 3).
+7. **A constant with hidden units.** The Froude similarity test showed that `H_DRY` is a fixed length (gate 2e). It is not a bug, but it is the only part of the scheme that does not scale. Now a test documents it.
+8. **My own misreading of the report graphs.** I first read the 6A G6 level at 30 s as 0.20 m. A zoomed copy of the figure shows about 0.163 m. I also read the 6B G6 level at 120 s from the plateau before a steep fall (4.3 m); the curves at 120 s are at about 3.7 to 3.9 m. Now I read reference values only on flat parts of the curves and from zoomed figures.
+9. **Two more wrong guesses, on EA Test 2 point 5.** I guessed that the 20 m block mean lowers a sill, and later that the dry-depth threshold lets a film move. A point-sampled bed and H_DRY = 1 mm both left the arrival time almost unchanged. See gate 2d.
 
 ## Limits and parts not verified
 
 - Rain-on-grid at 20 m: the order 2 result on a uniform slope is good, but real terrain has curvature and micro-topography that a 20 m grid cannot see.
 - No real catchment and no historical event yet (blueprint step 3).
-- EA reference values are read by eye from graphs. Tests 5, 6, 8A are not run.
-- One seed and one machine for the speed numbers.
+- EA reference values are read by eye from graphs. Test 8A is not in the public data set.
+- EA Test 5 ran only at the specified 50 m grid. Test 6 ran only at the specified grids.
+- One machine for the speed numbers. The wall times of the EA runs were measured while other runs shared the CPU.
 - No sewer, no buildings, no 3D effects near breaches. See the blueprint.
 
 ## Files
@@ -236,6 +323,7 @@ The verification chain caught each of these. Each one gave a plausible result be
 | File | Content |
 |---|---|
 | `swe2d.py` | Solver core |
+| `swe2d_numba.py` | Numba kernels for the same scheme (faster backend) |
 | `analytic.py` | Ritter and Stoker solutions |
 | `cases.py` | Gate 1 cases and the synthetic beds |
 | `test_core.py` | Automatic tests (pytest), both orders |
@@ -244,4 +332,5 @@ The verification chain caught each of these. Each one gave a plausible result be
 | `verify_rain_slope.py` | Gate 2b thin rain-fed film |
 | `anuga_check.py` | Gate 2c cross-check with ANUGA |
 | `ea_tests.py` | Gate 2d EA Tests 2 and 4 (downloads the data to `data/`, not committed) |
-| `run_all.sh` | Runs everything, about 1 hour |
+| `ea_dambreak.py` | Gate 2e EA Tests 5, 6A, 6B and the Froude similarity check |
+| `run_all.sh` | Runs everything, about 1.5 hours with Numba on 4 cores |

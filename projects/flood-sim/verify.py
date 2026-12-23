@@ -6,7 +6,8 @@ Gate 2a (analytic): Ritter (dry bed) and Stoker (wet bed) dam breaks, for order 
                     Flat frictionless bed. Grid study nx = 100 ... 3200.
                     Error: L1 norm of h, e = sum |h - h_exact| dx  [m^2].
                     Observed order p = log2(e(2dx) / e(dx)).
-Speed:              cell updates per second on a 250 x 250 grid (the 5 km / 20 m size), both orders.
+Speed:              cell updates per second on a 250 x 250 grid (the 5 km / 20 m size), both orders,
+                    NumPy and Numba backends.
 Gate 1 runs with the default order 2. test_core.py checks gate 1 for both orders.
 
 Outputs: results/verification.json, figures/1_lake_at_rest.png, figures/2_rain_basin.png,
@@ -140,10 +141,18 @@ plt.close(fig)
 z = np.zeros((250, 250))
 h = 1.0 + 0.5 * np.exp(-((np.indices(z.shape) - 125) ** 2).sum(0) / 400.0)
 res["speed"] = {"grid": [250, 250]}
-for order in (1, 2):
-    bench = swe2d.run(h, 0 * h, 0 * h, z, 20.0, 20.0, 1e9, max_steps=100, n=0.03, order=order)
-    res["speed"][f"order{order}_cell_updates_per_s"] = bench["cell_updates_per_s"]
-    res["speed"][f"order{order}_cfl"] = 0.45 if order == 1 else 0.25
+backends = ["numpy"] + (["numba"] if swe2d._HAVE_NUMBA else [])
+if swe2d._HAVE_NUMBA:      # compile first, so that the timing does not include the JIT step
+    swe2d.run(h, 0 * h, 0 * h, z, 20.0, 20.0, 1e9, max_steps=2, n=0.03, backend="numba")
+    import numba
+    res["speed"]["numba_threads"] = numba.get_num_threads()
+for backend in backends:
+    for order in (1, 2):
+        bench = swe2d.run(h, 0 * h, 0 * h, z, 20.0, 20.0, 1e9, max_steps=100, n=0.03, order=order,
+                          backend=backend)
+        tag = f"order{order}" if backend == "numpy" else f"numba_order{order}"
+        res["speed"][f"{tag}_cell_updates_per_s"] = bench["cell_updates_per_s"]
+        res["speed"][f"order{order}_cfl"] = 0.45 if order == 1 else 0.25
 print("speed", res["speed"])
 
 with open("results/verification.json", "w") as f:

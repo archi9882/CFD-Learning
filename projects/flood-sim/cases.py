@@ -68,13 +68,14 @@ def lake_at_rest(t_end=600.0, nx=64, ny=48, dx=20.0, eta=0.5, n=0.03, order=2):
     return out
 
 
-def rain_basin(t_end=3600.0, dx=20.0, n=0.05, rain_mm_h=50.0, rain_s=1800.0, L=(1280.0, 960.0), order=2):
+def rain_basin(t_end=3600.0, dx=20.0, n=0.05, rain_mm_h=50.0, rain_s=1800.0, L=(1280.0, 960.0), order=2,
+               backend="auto"):
     nx, ny = int(round(L[0] / dx)), int(round(L[1] / dx))
     X, Y = _grid(nx, ny, dx)
     z = basin_bed_fn(*L)(X, Y)
     h = np.zeros_like(z)
     rain = lambda t: rain_mm_h * MM_PER_H if t < rain_s else 0.0
-    out = swe2d.run(h, h, h, z, dx, dx, t_end, n=n, rain=rain, order=order)
+    out = swe2d.run(h, h, h, z, dx, dx, t_end, n=n, rain=rain, order=order, backend=backend)
     out["z"] = z
     return out
 

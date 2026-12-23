@@ -19,7 +19,9 @@ Last update: 2026-12-23
 - Project `flood-sim` is in `projects/flood-sim/`. Blueprint steps 1 and 2 are done.
   - 2D finite volume solver: HLL flux, hydrostatic reconstruction, rain, infiltration,
     point inflow, semi-implicit Manning friction, wet/dry. Order 2 is the default
-    (minmod reconstruction of h, eta, u, v and Heun). NumPy only.
+    (minmod reconstruction of h, eta, u, v and Heun). Backends: NumPy (reference) and
+    Numba (`swe2d_numba.py`, default when installed, 6 to 7.5x faster on 4 cores; same
+    result to 1e-12, checked by tests).
   - Gate 1: lake at rest and mass budgets close at about 1e-16, both orders.
   - Gate 2a: Ritter and Stoker dam breaks converge.
   - Gate 2b: friction decay exact; uniform flow exact with order 2; thin rain-fed film
@@ -27,8 +29,16 @@ Last update: 2026-12-23
     Order 1 gives about half the correct depth there. This was the main finding.
   - Gate 2c: difference to ANUGA 4.2.0 falls with refinement on the rain-basin case.
   - Gate 2d: EA Tests 2 and 4 agree with the report graphs (read by eye).
-  - README section "Errors that I found in my own output" lists 6 errors and fixes.
-  - `bash projects/flood-sim/run_all.sh` runs everything in about 1 hour.
+    Test 4 also ran at the specified 5 m grid: peak depths within 0.006 m.
+    Test 2 point 5: the early arrival is a 1 mm film over the sills. It depends on the
+    grid (20 m: 5.3 h, 10 m: 6.5 h; report 6 to 13 h). DEM sampling and H_DRY are not the cause.
+  - Gate 2e: EA Test 5 (valley dam break): all 7 peak levels inside the full-model range.
+    Test 6A (lab dam break, building): same range as the full models vs UCL measurements.
+    Test 6B: G6 level within 0.02 m of the report curves.
+  - Froude similarity check: H_DRY is the only constant with hidden units. A test covers it.
+  - README section "Errors that I found in my own output" lists 9 items.
+  - `bash projects/flood-sim/run_all.sh` runs everything in about 1.5 hours (Numba, 4 cores).
+  - PR 6 (steps 1 and 2) is open. The Numba and Test 5/6 commit is on the same branch.
 
 ## Next steps
 
@@ -36,8 +46,7 @@ Last update: 2026-12-23
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
 3. Add `lbfgs_iters` to the run JSON in `pinn.py`.
 4. Start a seed study for the PINN runs. Each setting has one seed only.
-5. Flood simulator: accelerate the solver with Numba. Order 2 is about 5x slower than order 1.
-   Then run EA Test 4 at the specified 5 m grid, and EA Tests 5 and 6.
+5. Flood simulator: optional, run EA Test 2 at 5 m to confirm the point 5 grid trend.
 6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
@@ -52,6 +61,10 @@ Last update: 2026-12-23
 - Flood simulator: is the 0.5% rain-film error the kinematic-wave reference itself? A full SWE reference would confirm it.
 - Flood simulator: why does ANUGA (DE0) keep the rain film at rest for the first 600 s? Not explained.
 - Flood simulator: the Ritter dry-front order falls to 0.41 with order 2 on fine grids. Cause not confirmed.
+- Flood simulator: EA Test 2 point 5. Guess: numerical diffusion of the thin film on coarse
+  grids (cells next to dry cells use order 1). Test: a 5 m run, or order 2 next to dry cells.
+- Flood simulator: should H_DRY be relative to a length scale? It changes depths by up to
+  7.8e-4 m at wet/dry fronts in Test 6A. Probably not important for planners.
 
 ## Key decisions
 
@@ -64,6 +77,8 @@ Last update: 2026-12-23
 - Docker is for OpenFOAM and SU2 work later. It is not set up now.
 - Flood simulator: own finite volume solver first, then a check against ANUGA.
   Add an FNO only if the validated solver is too slow. Archi approved the start (2026-12-23).
+- Flood simulator: Numba is the default backend. NumPy stays as the reference and in the tests.
+  Numba needs a uniform Manning n. A spatial n falls back to NumPy.
 - Flood simulator units are SI, not nondimensional. Manning n and rain data are dimensional.
 - Flood simulator default is order 2 (CFL 0.25). Order 1 stays as an option and in the tests.
   Reason: order 1 fails for thin rain-fed films when S dx / h > 1, which is normal on a 20 m grid.

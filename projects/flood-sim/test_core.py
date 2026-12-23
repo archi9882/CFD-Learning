@@ -100,3 +100,60 @@ def test_uniform_flow_matches_discrete_steady_state():
     mid = slice(nx // 3, 2 * nx // 3)
     assert np.abs(out["h"][0, mid] - h_d).max() < 1e-9
     assert np.abs(out["hu"][0, mid] - qc_d).max() < 1e-9
+
+
+BCS = [{s: "wall" for s in swe2d.SIDES},
+       {"west": "open", "east": "wall", "south": "open", "north": "wall"}]
+
+
+@pytest.mark.parametrize("bc", BCS)
+@ORDERS
+def test_numba_rhs_matches_numpy(bc, order):
+    """The Numba kernel must reproduce the NumPy reference on random wet/dry states."""
+    pytest.importorskip("numba")
+    rng = np.random.default_rng(3)
+    z = cases.bumpy_bed(30, 20, 20.0, seed=4)
+    h = np.maximum(0.0, 0.6 - z) + 0.01 * rng.random(z.shape) * (z < 0.6)
+    hu = 0.1 * rng.standard_normal(z.shape) * h
+    hv = 0.1 * rng.standard_normal(z.shape) * h
+    zp = swe2d._pad_bed(z, bc)
+    a = swe2d._rhs(h, hu, hv, zp, 20.0, 15.0, bc, order, "numpy")
+    b = swe2d._rhs(h, hu, hv, zp, 20.0, 15.0, bc, order, "numba")
+    for x, y in zip(a[:3], b[:3]):
+        assert np.abs(x - y).max() < 1e-14
+    assert abs(a[3] - b[3]) < 1e-12
+
+
+@ORDERS
+def test_numba_run_matches_numpy(order):
+    """Whole run with rain, friction and wet/dry: both backends give the same depths."""
+    pytest.importorskip("numba")
+    a = cases.rain_basin(t_end=1200.0, order=order, backend="numpy")
+    b = cases.rain_basin(t_end=1200.0, order=order, backend="numba")
+    assert a["steps"] == b["steps"]
+    assert np.abs(a["h"] - b["h"]).max() < 1e-12
+    assert abs(b["mass_error"]) / b["volumes"]["rain"] < REL_TOL
+
+
+@ORDERS
+def test_froude_similarity(monkeypatch, order):
+    """A dam break over a bump with dry cells, and its copy at length scale s.
+
+    bed, h and dx times s, t times sqrt(s), n times s^(1/6). The discrete scheme has no
+    other scale, so h_s / s must equal h at the same scaled time. H_DRY is a length: it
+    must be scaled too (EA Test 6A without this gives 7.8e-4 m difference).
+    """
+    s = 20.0
+    nx, ny, dx = 60, 12, 0.1
+    x = (np.arange(nx) + 0.5) * dx
+    z = np.tile(0.05 * np.exp(-((x - 4.0) / 0.4) ** 2), (ny, 1))
+    z[3:6, 40:44] = 1.0                                   # a block that stays dry
+    h = np.where(x[None, :] < 2.0, 0.3, 0.0) * np.ones((ny, 1))
+    h = np.maximum(h - z, 0.0)
+    zero = np.zeros_like(h)
+    a = swe2d.run(h, zero, zero, z, dx, dx, 2.0, n=0.01, order=order, backend="numpy")
+    monkeypatch.setattr(swe2d, "H_DRY", swe2d.H_DRY * s)
+    b = swe2d.run(h * s, zero, zero, z * s, dx * s, dx * s, 2.0 * s ** 0.5, n=0.01 * s ** (1 / 6),
+                  order=order, backend="numpy")
+    assert a["steps"] == b["steps"]
+    assert np.abs(b["h"] / s - a["h"]).max() < 1e-12

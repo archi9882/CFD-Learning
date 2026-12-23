@@ -47,6 +47,12 @@ Usage (smoke test: a 1D dam break on 200 cells):
 import time
 import numpy as np
 
+try:
+    import numba  # noqa: F401
+    _HAVE_NUMBA = True
+except ImportError:
+    _HAVE_NUMBA = False
+
 G = 9.81
 H_DRY = 1e-6          # [m] below this depth the velocity is set to zero
 SIDES = ("west", "east", "south", "north")
@@ -199,11 +205,15 @@ def _face_fluxes(hp, zp, up, vp, axis, order, bc):
     return F, (hls, hrs, hl, hr, zl, zr)
 
 
-def _rhs(h, hu, hv, zp, dx, dy, bc, order):
+def _rhs(h, hu, hv, zp, dx, dy, bc, order, backend="numpy"):
     """Flux divergence and bed source: d(h, hu, hv)/dt, and the boundary inflow rate [m^3/s]."""
     hp = _pad(h, bc)
     up = _pad(_velocity(h, hu), bc, flip_x=True)
     vp = _pad(_velocity(h, hv), bc, flip_y=True)
+    if backend == "numba":
+        from swe2d_numba import rhs_kernel
+        walls = np.array([1.0 if bc[s] == "wall" else 0.0 for s in SIDES])
+        return rhs_kernel(hp, zp, up, vp, float(dx), float(dy), int(order), walls)
     (Fh, Fn, Ft), (hls, hrs, hl, hr, zl, zr) = _face_fluxes(hp, zp, up, vp, 1, order, bc)
     (Gh, Gn, Gt), (kls, krs, kl, kr, yl, yr) = _face_fluxes(hp, zp, up, vp, 0, order, bc)
     # Cell i: east face = index i+1 (cell i is its left side), west face = index i.
@@ -247,7 +257,7 @@ def _friction(h1, hu1, hv1, h0, hu0, hv0, n, dt):
     return np.where(wet, hu1 / factor, 0.0), np.where(wet, hv1 / factor, 0.0)
 
 
-def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1):
+def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1, backend="numpy"):
     """Advance one time step. Returns the new state and the water volumes of this step [m^3].
 
     order=1: explicit Euler: flux update, then friction.
@@ -262,9 +272,21 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1):
     cell = dx * dy
     v_clip = 0.0
 
+    if backend == "numba":
+        from swe2d_numba import stage_kernel
+        walls = np.array([1.0 if bc[s] == "wall" else 0.0 for s in SIDES])
+        nn = float(n) if np.ndim(n) == 0 else None
+        if nn is None:
+            raise ValueError("backend='numba' needs a uniform Manning n")
+
     def stage(h0, hu0, hv0, weight):
         nonlocal v_clip
-        k = _rhs(h0, hu0, hv0, zp, dx, dy, bc, order)
+        if backend == "numba":
+            h1, hu1, hv1, b, neg = stage_kernel(h0, hu0, hv0, zp, float(dx), float(dy), float(dt),
+                                                int(order), walls, nn)
+            v_clip -= weight * cell * neg
+            return h1, hu1, hv1, b
+        k = _rhs(h0, hu0, hv0, zp, dx, dy, bc, order, backend)
         h1 = h0 + dt * k[0]
         neg = h1 < 0.0
         v_clip -= weight * cell * h1[neg].sum()
@@ -297,11 +319,13 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1):
 
 def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow=None,
         cfl=None, dt_max=60.0, h_arrival=0.05, max_steps=10_000_000,
-        probes=None, probe_dt=60.0, order=2):
+        probes=None, probe_dt=60.0, order=2, backend="auto"):
     """Integrate from t=0 to t_end.
 
     order:  2 (default) = linear reconstruction + Heun; 1 = first order + Euler.
     cfl:    default 0.45 for order 1 and 0.25 for order 2.
+    backend: "numba" (swe2d_numba.py, same numerics, about 8x faster), "numpy" (the
+            reference), or "auto" (default): numba if it is installed and n is uniform.
     rain:   rate [m/s], a number, an array (ny, nx) or a function rain(t).
     inflow: point inflow, a function inflow(t) -> (cells, Q). cells is an index
             (tuple of arrays) into (ny, nx); Q [m^3/s] is shared equally by the cells.
@@ -313,6 +337,8 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
     bc = bc or {s: "wall" for s in SIDES}
     if cfl is None:
         cfl = 0.45 if order == 1 else 0.25      # order 2 needs about half for h >= 0
+    if backend == "auto":
+        backend = "numba" if (_HAVE_NUMBA and np.ndim(n) == 0) else "numpy"
     h, hu, hv = (np.array(a, dtype=float) for a in (h, hu, hv))
     z = np.asarray(z, dtype=float)
     cell = dx * dy
@@ -341,7 +367,7 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         # because dt is large (60 s) while the bed is still dry.
         for _ in range(12):
             r = 0.5 * (np.asarray(rain(t)) + np.asarray(rain(t + dt))) if callable(rain) else rain
-            h1, hu1, hv1, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil, order)
+            h1, hu1, hv1, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil, order, backend)
             if vols["clip"] == 0.0:
                 break
             dt *= 0.5
@@ -368,7 +394,7 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         "h_max": h_max, "t_arrival": t_arr,
         "volume_start": v0, "volume_end": v_end, "volumes": tot,
         "mass_error": v_end - expected,        # includes any clipped volume
-        "wall_time_s": wall,
+        "wall_time_s": wall, "backend": backend,
         "probes": {k: np.array(v) for k, v in rec.items()} if probes is not None else None,
         "cell_updates_per_s": h.size * k / wall if wall > 0 else float("nan"),
     }

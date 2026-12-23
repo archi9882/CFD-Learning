@@ -225,9 +225,12 @@
    250,
    250
   ],
-  "order1_cell_updates_per_s": 3876237.910609056,
+  "numba_threads": 4,
+  "order1_cell_updates_per_s": 3197069.664773447,
   "order1_cfl": 0.45,
-  "order2_cell_updates_per_s": 1482399.1641320155,
-  "order2_cfl": 0.25
+  "order2_cell_updates_per_s": 1215014.011027447,
+  "order2_cfl": 0.25,
+  "numba_order1_cell_updates_per_s": 13850531.289096462,
+  "numba_order2_cell_updates_per_s": 7293999.1331999265
  }
 }
