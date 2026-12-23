@@ -54,10 +54,10 @@ def basin_bed_fn(Lx=1280.0, Ly=960.0):
     return lambda X, Y: 0.002 * X + 0.001 * Y + 2.0 * ((X - Lx / 2) / Lx) ** 2 + hills(X, Y)
 
 
-def lake_at_rest(t_end=600.0, nx=64, ny=48, dx=20.0, eta=0.5, n=0.03):
+def lake_at_rest(t_end=600.0, nx=64, ny=48, dx=20.0, eta=0.5, n=0.03, order=2):
     z = bumpy_bed(nx, ny, dx)
     h = np.maximum(0.0, eta - z)
-    out = swe2d.run(h, 0 * h, 0 * h, z, dx, dx, t_end, n=n)
+    out = swe2d.run(h, 0 * h, 0 * h, z, dx, dx, t_end, n=n, order=order)
     wet = out["h"] > swe2d.H_DRY
     u = swe2d._velocity(out["h"], out["hu"])
     v = swe2d._velocity(out["h"], out["hv"])
@@ -68,23 +68,23 @@ def lake_at_rest(t_end=600.0, nx=64, ny=48, dx=20.0, eta=0.5, n=0.03):
     return out
 
 
-def rain_basin(t_end=3600.0, dx=20.0, n=0.05, rain_mm_h=50.0, rain_s=1800.0, L=(1280.0, 960.0)):
+def rain_basin(t_end=3600.0, dx=20.0, n=0.05, rain_mm_h=50.0, rain_s=1800.0, L=(1280.0, 960.0), order=2):
     nx, ny = int(round(L[0] / dx)), int(round(L[1] / dx))
     X, Y = _grid(nx, ny, dx)
     z = basin_bed_fn(*L)(X, Y)
     h = np.zeros_like(z)
     rain = lambda t: rain_mm_h * MM_PER_H if t < rain_s else 0.0
-    out = swe2d.run(h, h, h, z, dx, dx, t_end, n=n, rain=rain)
+    out = swe2d.run(h, h, h, z, dx, dx, t_end, n=n, rain=rain, order=order)
     out["z"] = z
     return out
 
 
-def open_slope(t_end=1800.0, nx=64, ny=32, dx=20.0, n=0.03, rain_mm_h=80.0, infil_mm_h=10.0):
+def open_slope(t_end=1800.0, nx=64, ny=32, dx=20.0, n=0.03, rain_mm_h=80.0, infil_mm_h=10.0, order=2):
     X, Y = _grid(nx, ny, dx)
     z = 0.01 * (nx * dx - X) + bumpy_bed(nx, ny, dx, seed=2)   # falls towards east
     h = np.zeros_like(z)
     bc = {"west": "wall", "east": "open", "south": "wall", "north": "wall"}
     out = swe2d.run(h, h, h, z, dx, dx, t_end, bc=bc, n=n,
-                    rain=rain_mm_h * MM_PER_H, infil=infil_mm_h * MM_PER_H)
+                    rain=rain_mm_h * MM_PER_H, infil=infil_mm_h * MM_PER_H, order=order)
     out["z"] = z
     return out

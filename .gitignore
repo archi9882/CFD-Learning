@@ -26,3 +26,6 @@ projects/*/results/*.log
 # Claude Code personal settings
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Downloaded benchmark data (Environment Agency); scripts fetch it again
+projects/*/data/

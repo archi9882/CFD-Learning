@@ -4,7 +4,7 @@ Both solvers solve the same 2D shallow water equations (see swe2d.py):
 closed basin 1280 m x 960 m, dry at t=0, rain 50 mm/h for 30 min, Manning n = 0.05,
 reflective walls, bed z(x, y) from cases.basin_bed_fn().
 
-    swe2d: first-order finite volume, Cartesian cells, HLL + hydrostatic reconstruction.
+    swe2d: finite volume on Cartesian cells, HLL + hydrostatic reconstruction, order 2 (default).
     ANUGA: second-order finite volume on triangles (flow algorithm DE0), rain by Rate_operator.
 
 There is no exact solution. The test: the difference between the two must shrink
@@ -72,6 +72,19 @@ def run_swe2d(dx):
 
 
 def run_anuga(dx):
+    """ANUGA run, cached in results/ (the .npz files are not committed)."""
+    cache = f"results/anuga_basin_dx{dx:g}.npz"
+    if os.path.exists(cache):
+        d = np.load(cache)
+        snaps = {t: d[f"h{t:g}"] for t in T_OUT}
+        vol = {t: float(d[f"v{t:g}"]) for t in T_OUT}
+        return snaps, vol, float(d["wall"])
+    snaps, vol, wall = _run_anuga(dx)
+    np.savez(cache, wall=wall, **{f"h{t:g}": snaps[t] for t in T_OUT}, **{f"v{t:g}": vol[t] for t in T_OUT})
+    return snaps, vol, wall
+
+
+def _run_anuga(dx):
     import anuga
     m, n = int(round(L[0] / dx)), int(round(L[1] / dx))
     domain = anuga.rectangular_cross_domain(m, n, len1=L[0], len2=L[1])

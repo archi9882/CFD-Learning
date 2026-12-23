@@ -17,6 +17,9 @@ B. Normal depth. Steady uniform flow on a plane with slope S, unit discharge q.
         So the face mass flux q is larger than the cell discharge qc = hu.
    Unknowns h, qc. Equations:  g n^2 qc^2 / h^(7/3) = g S (h - dz/2)   and   F_HLL(h, qc) = q.
    Both effects are first order in dx and vanish as dx -> 0.
+   This prediction is for order 1. Order 2 reconstructs eta and h linearly, so on a
+   uniform slope both face sides see the same bed and both effects vanish. Order 2 must
+   then give h_n up to round-off on every grid.
    Start: h = h_n, hu = q. The flow relaxes to the discrete steady state by
    diffusion, time scale about L^2 / (q / 2S) = 50,000 s, so we run 40,000 s.
    Test: grid study. Error against h_n must fall at order 1.
@@ -69,7 +72,7 @@ def main():
     errs = []
     for dt in dts:
         h = np.full((4, 4), h0)
-        out = swe2d.run(h, h * u0, 0 * h, 0 * h, 1e5, 1e5, T, bc=OPEN, n=n, dt_max=dt)
+        out = swe2d.run(h, h * u0, 0 * h, 0 * h, 1e5, 1e5, T, bc=OPEN, n=n, dt_max=dt, order=1)
         u = out["hu"][0, 0] / out["h"][0, 0]
         errs.append(abs(u - u_exact) / u_exact)
     res["decay"] = {"h": h0, "u0": u0, "n": n, "t": T, "u_exact": u_exact,
@@ -89,7 +92,8 @@ def main():
         h = np.full_like(z, h_n)
         bc = {"west": "wall", "east": "open", "south": "wall", "north": "wall"}
         inflow = lambda t, dx=dx: ((np.array([0]), np.array([0])), q * dx)   # q [m^2/s] x width dy = dx
-        out = swe2d.run(h, q + 0 * h, 0 * h, z, dx, dx, T, bc=bc, n=n, inflow=inflow)
+        out = swe2d.run(h, q + 0 * h, 0 * h, z, dx, dx, T, bc=bc, n=n, inflow=inflow, order=1)
+        out2 = swe2d.run(h, q + 0 * h, 0 * h, z, dx, dx, T, bc=bc, n=n, inflow=inflow, order=2)
         mid = (x > L / 3) & (x < 2 * L / 3)
         h_mid = float(out["h"][0, mid].mean())
         q_mid = float(out["hu"][0, mid].mean())
@@ -100,8 +104,11 @@ def main():
                      "rel_error_q_cell_vs_q": abs(q_mid - q) / q,
                      "rel_error_vs_hn": abs(h_mid - h_n) / h_n,
                      "rel_error_vs_discrete": abs(h_mid - h_disc) / h_disc,
+                     "order2_h_mid": float(out2["h"][0, mid].mean()),
+                     "order2_rel_error_vs_hn": float(np.abs(out2["h"][0, mid] - h_n).max() / h_n),
                      "relative_mass_error": abs(out["mass_error"]) / out["volumes"]["inflow"]})
         profiles[dx] = (x, out["h"][0])
+        print("   order 2: max rel error vs h_n in middle third = %.2e" % rows[-1]["order2_rel_error_vs_hn"])
         print("normal dx=%5.2f h_mid=%.6f h_disc=%.6f h_n=%.6f | qc_mid=%.6f qc_disc=%.6f | spread=%.1e" %
               (dx, h_mid, h_disc, h_n, q_mid, qc_disc, spread))
     eB = [r["rel_error_vs_hn"] for r in rows]

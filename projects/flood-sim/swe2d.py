@@ -19,15 +19,21 @@ Assumptions:
 
 Numerics:
     - Cell-centred finite volume on a uniform Cartesian grid. Array index [j, i] = [y, x].
+    - Order 2 (default): linear reconstruction of h, eta = h + z, u, v with the minmod
+      limiter, and Heun time stepping. Order 1: constant states and explicit Euler.
+      First order gives about half the correct depth for thin rain-fed films on 5-20 m
+      grids (S dx / h > 1); see verify_rain_slope.py.
     - Interface flux: HLL approximate Riemann solver. Dry-front wave speeds u +- 2c.
     - Bed slope: hydrostatic reconstruction (Audusse et al. 2004). It keeps a lake at
       rest exactly at rest, also when islands stick out of the water (wet/dry).
-    - Time step: explicit Euler, dt = CFL / max((|u|+c)/dx + (|v|+c)/dy).
+    - Time step: dt = CFL / max((|u|+c)/dx + (|v|+c)/dy), CFL 0.25 (order 2) or 0.45 (order 1).
     - Rain and infiltration: added after the flux update (operator splitting).
     - Friction: semi-implicit. q_new = q* / (1 + dt g n^2 |U^old| / h_new^(4/3)).
       q* is q after the flux update; |U^old| is the speed at the start of the step.
       It cannot reverse the flow, and a steady state does not depend on dt.
     - Velocity is zero in cells with h <= H_DRY. Mass is never removed by this rule.
+    - Positivity guard: a step that gives h < 0 is repeated with dt/2 (counted as
+      "halvings"). Any negative depth left after that is set to 0 and counted as "clip".
 
 Boundary conditions: each side ('west', 'east', 'south', 'north') is 'wall'
 (reflective, zero normal flux) or 'open' (zero gradient of h, u, v; the bed slope
@@ -115,11 +121,52 @@ def hll(hL, uL, vL, hR, uR, vR):
     return out
 
 
-def _face_fluxes(hp, zp, up, vp, axis):
+def _minmod(a, b):
+    return np.where(a * b > 0.0, np.sign(a) * np.minimum(np.abs(a), np.abs(b)), 0.0)
+
+
+def _slope(qp, axis, active):
+    """Minmod-limited slope (per cell) along one axis. Zero in ghost cells and where not active."""
+    d = np.zeros_like(qp)
+    if axis == 1:
+        d[1:-1, 1:-1] = _minmod(qp[1:-1, 2:] - qp[1:-1, 1:-1], qp[1:-1, 1:-1] - qp[1:-1, :-2])
+    else:
+        d[1:-1, 1:-1] = _minmod(qp[2:, 1:-1] - qp[1:-1, 1:-1], qp[1:-1, 1:-1] - qp[:-2, 1:-1])
+    return np.where(active, d, 0.0)
+
+
+def _boundary_slopes(d, axis, bc, sign):
+    """Slopes in the ghost cells, so that the face states at the domain edge are consistent.
+
+    Wall: the ghost value is the mirror of cell 0, so the ghost face value must be the
+    mirror of the cell face value: ghost slope = -sign * (slope of cell 0). sign = -1 for
+    the normal velocity (which the mirror flips), +1 for all other quantities.
+    Open: the ghost continues the interior linearly: ghost slope = slope of cell 0.
+    Without this, the open face sees a false bed step of S dx / 2 (found in gate 2b).
+    """
+    def ghost(edge):
+        return -sign if bc[edge] == "wall" else 1.0
+
+    if axis == 1:
+        d[:, 0] = ghost("west") * d[:, 1]
+        d[:, -1] = ghost("east") * d[:, -2]
+    else:
+        d[0, :] = ghost("south") * d[1, :]
+        d[-1, :] = ghost("north") * d[-2, :]
+    return d
+
+
+def _face_fluxes(hp, zp, up, vp, axis, order, bc):
     """Fluxes on all faces normal to one axis, with hydrostatic reconstruction.
 
     axis=1: x faces, shape (ny, nx+1). axis=0: y faces, shape (ny+1, nx).
-    Returns the HLL flux plus the reconstructed depths on both sides of each face.
+    order=1: piecewise constant states.
+    order=2: linear states of h, eta = h + z, u, v (minmod). The face bed of each side is
+             eta_face - h_face. On a uniform slope both sides then see the same bed, so the
+             false bed step of first order (size S dx) disappears. Cells next to a dry cell
+             stay first order.
+    Returns the HLL flux, the HR depths h* on both sides, and the reconstructed face
+    depths and beds on both sides (left = smaller index).
     """
     if axis == 1:
         sl, sr = (slice(1, -1), slice(None, -1)), (slice(1, -1), slice(1, None))
@@ -127,13 +174,55 @@ def _face_fluxes(hp, zp, up, vp, axis):
     else:
         sl, sr = (slice(None, -1), slice(1, -1)), (slice(1, None), slice(1, -1))
         un, ut = vp, up                       # normal = v, tangential = u
-    hl, hr = hp[sl], hp[sr]
-    zl, zr = zp[sl], zp[sr]
+    etap = hp + zp
+    if order == 2:
+        wet = hp > H_DRY
+        act = np.zeros_like(wet)
+        if axis == 1:
+            act[:, 1:-1] = wet[:, 1:-1] & wet[:, 2:] & wet[:, :-2]
+        else:
+            act[1:-1, :] = wet[1:-1, :] & wet[2:, :] & wet[:-2, :]
+        dh = _boundary_slopes(_slope(hp, axis, act), axis, bc, 1)
+        de = _boundary_slopes(_slope(etap, axis, act), axis, bc, 1)
+        dn = _boundary_slopes(_slope(un, axis, act), axis, bc, -1)
+        dt_ = _boundary_slopes(_slope(ut, axis, act), axis, bc, 1)
+    else:
+        dh = de = dn = dt_ = 0.0 * hp
+    hl, hr = hp[sl] + 0.5 * dh[sl], hp[sr] - 0.5 * dh[sr]
+    el, er = etap[sl] + 0.5 * de[sl], etap[sr] - 0.5 * de[sr]
+    zl, zr = el - hl, er - hr
     zf = np.maximum(zl, zr)                   # face bed level
-    hls = np.maximum(0.0, hl + zl - zf)       # reconstructed depth, left side
-    hrs = np.maximum(0.0, hr + zr - zf)       # reconstructed depth, right side
-    F = hll(hls, un[sl], ut[sl], hrs, un[sr], ut[sr])
-    return F, hls, hrs
+    hls = np.maximum(0.0, el - zf)            # HR depth, left side
+    hrs = np.maximum(0.0, er - zf)            # HR depth, right side
+    F = hll(hls, un[sl] + 0.5 * dn[sl], ut[sl] + 0.5 * dt_[sl],
+            hrs, un[sr] - 0.5 * dn[sr], ut[sr] - 0.5 * dt_[sr])
+    return F, (hls, hrs, hl, hr, zl, zr)
+
+
+def _rhs(h, hu, hv, zp, dx, dy, bc, order):
+    """Flux divergence and bed source: d(h, hu, hv)/dt, and the boundary inflow rate [m^3/s]."""
+    hp = _pad(h, bc)
+    up = _pad(_velocity(h, hu), bc, flip_x=True)
+    vp = _pad(_velocity(h, hv), bc, flip_y=True)
+    (Fh, Fn, Ft), (hls, hrs, hl, hr, zl, zr) = _face_fluxes(hp, zp, up, vp, 1, order, bc)
+    (Gh, Gn, Gt), (kls, krs, kl, kr, yl, yr) = _face_fluxes(hp, zp, up, vp, 0, order, bc)
+    # Cell i: east face = index i+1 (cell i is its left side), west face = index i.
+    # Momentum = -(flux difference) + HR pressure corrections g/2 (h_face^2 - h*^2)
+    # + centred bed source -g (h_e + h_w)/2 (z_e - z_w)/dx. In first order h_e = h_w = h
+    # and z_e = z_w = z, so the centred term is zero.
+    he, hw_ = hl[:, 1:], hr[:, :-1]
+    ke, kw = kl[1:, :], kr[:-1, :]
+    px = (-(Fn[:, 1:] + 0.5 * G * (he ** 2 - hls[:, 1:] ** 2))
+          + (Fn[:, :-1] + 0.5 * G * (hw_ ** 2 - hrs[:, :-1] ** 2))
+          - G * 0.5 * (he + hw_) * (zl[:, 1:] - zr[:, :-1])) / dx
+    py = (-(Gn[1:, :] + 0.5 * G * (ke ** 2 - kls[1:, :] ** 2))
+          + (Gn[:-1, :] + 0.5 * G * (kw ** 2 - krs[:-1, :] ** 2))
+          - G * 0.5 * (ke + kw) * (yl[1:, :] - yr[:-1, :])) / dy
+    dh = -(Fh[:, 1:] - Fh[:, :-1]) / dx - (Gh[1:, :] - Gh[:-1, :]) / dy
+    dhu = px - (Gt[1:, :] - Gt[:-1, :]) / dy
+    dhv = py - (Ft[:, 1:] - Ft[:, :-1]) / dx
+    b = dy * (Fh[:, 0].sum() - Fh[:, -1].sum()) + dx * (Gh[0, :].sum() - Gh[-1, :].sum())
+    return dh, dhu, dhv, b
 
 
 def stable_dt(h, hu, hv, dx, dy, cfl, dt_max):
@@ -144,30 +233,52 @@ def stable_dt(h, hu, hv, dx, dy, cfl, dt_max):
     return dt_max if rate <= 0.0 else min(dt_max, cfl / rate)
 
 
-def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0):
-    """Advance one time step. Returns the new state and the water volumes of this step [m^3]."""
-    hp, zp = _pad(h, bc), _pad_bed(z, bc)
-    up = _pad(_velocity(h, hu), bc, flip_x=True)
-    vp = _pad(_velocity(h, hv), bc, flip_y=True)
+def _friction(h1, hu1, hv1, h0, hu0, hv0, n, dt):
+    """Semi-implicit Manning friction on a provisional state (h1, hu1, hv1).
 
-    (Fh, Fn, Ft), hls, hrs = _face_fluxes(hp, zp, up, vp, axis=1)   # x faces
-    (Gh, Gn, Gt), kls, krs = _face_fluxes(hp, zp, up, vp, axis=0)   # y faces
+    q_new = q1 / (1 + dt g n^2 |U0| / h1^(4/3)). |U0| is the speed at the start of the
+    stage. If it came from q1, a steady state would depend on dt (found in gate 2b).
+    Dry cells keep no momentum.
+    """
+    wet = h1 > H_DRY
+    hw = np.where(wet, h1, 1.0)
+    speed = np.hypot(_velocity(h0, hu0), _velocity(h0, hv0))
+    factor = 1.0 + dt * G * n ** 2 * speed / hw ** (4.0 / 3.0)
+    return np.where(wet, hu1 / factor, 0.0), np.where(wet, hv1 / factor, 0.0)
 
-    # Cell i uses the left-side depth of its east face and the right-side depth of its
-    # west face. The pressure correction g/2 (h^2 - h*^2) is written with h^2 cancelled.
-    dh = -(Fh[:, 1:] - Fh[:, :-1]) / dx - (Gh[1:, :] - Gh[:-1, :]) / dy
-    dhu = (-(Fn[:, 1:] - Fn[:, :-1] - 0.5 * G * (hls[:, 1:] ** 2 - hrs[:, :-1] ** 2)) / dx
-           - (Gt[1:, :] - Gt[:-1, :]) / dy)
-    dhv = (-(Ft[:, 1:] - Ft[:, :-1]) / dx
-           - (Gn[1:, :] - Gn[:-1, :] - 0.5 * G * (kls[1:, :] ** 2 - krs[:-1, :] ** 2)) / dy)
 
-    h_new = h + dt * dh
-    hu_new = hu + dt * dhu
-    hv_new = hv + dt * dhv
+def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1):
+    """Advance one time step. Returns the new state and the water volumes of this step [m^3].
 
+    order=1: explicit Euler: flux update, then friction.
+    order=2: Heun (SSP-RK2) on flux + friction: U1 = Fr(U + dt L(U)), U2 = Fr(U1 + dt L(U1)),
+             U_new = (U + U2) / 2. Friction is inside each stage. If it came once after
+             both stages, stage 2 would carry momentum that friction has not slowed, and a
+             steady state would depend on dt (found in gate 2b).
+    Rain and infiltration are added once at the end (they do not change momentum).
+    Negative depths are set to 0 and counted as "clip" (run() repeats such steps with dt/2).
+    """
+    zp = _pad_bed(z, bc)
     cell = dx * dy
-    # Net inflow through the domain boundary (positive = water enters).
-    v_bnd = dt * (dy * (Fh[:, 0].sum() - Fh[:, -1].sum()) + dx * (Gh[0, :].sum() - Gh[-1, :].sum()))
+    v_clip = 0.0
+
+    def stage(h0, hu0, hv0, weight):
+        nonlocal v_clip
+        k = _rhs(h0, hu0, hv0, zp, dx, dy, bc, order)
+        h1 = h0 + dt * k[0]
+        neg = h1 < 0.0
+        v_clip -= weight * cell * h1[neg].sum()
+        h1[neg] = 0.0
+        hu1, hv1 = _friction(h1, hu0 + dt * k[1], hv0 + dt * k[2], h0, hu0, hv0, n, dt)
+        return h1, hu1, hv1, dt * k[3]
+
+    if order == 1:
+        h_new, hu_new, hv_new, v_bnd = stage(h, hu, hv, 1.0)
+    else:
+        h1, hu1, hv1, b1 = stage(h, hu, hv, 0.5)      # a stage counts half in the average
+        h2, hu2, hv2, b2 = stage(h1, hu1, hv1, 0.5)
+        h_new, hu_new, hv_new = 0.5 * (h + h2), 0.5 * (hu + hu2), 0.5 * (hv + hv2)
+        v_bnd = 0.5 * (b1 + b2)
 
     # Rain and infiltration. Infiltration cannot take more water than the cell holds.
     r = np.broadcast_to(np.asarray(rain, dtype=float), h.shape)
@@ -176,49 +287,63 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0):
     loss = np.minimum(dt * infil, np.maximum(h_new, 0.0))
     h_new = h_new - loss
     v_infil = cell * loss.sum()
-
-    # Positivity. With the CFL limit this must not happen; we count it and do not hide it.
-    neg = h_new < 0.0
-    v_clip = -cell * h_new[neg].sum()
-    h_new[neg] = 0.0
-
-    # Semi-implicit Manning friction. Dry cells keep no momentum.
-    # The speed comes from the start of the step. If it came from the provisional q
-    # after the flux update, the steady state would depend on dt (found in gate 2b).
-    wet = h_new > H_DRY
-    hw = np.where(wet, h_new, 1.0)
-    speed = np.hypot(_velocity(h, hu), _velocity(h, hv))
-    factor = 1.0 + dt * G * n ** 2 * speed / hw ** (4.0 / 3.0)
-    hu_new = np.where(wet, hu_new / factor, 0.0)
-    hv_new = np.where(wet, hv_new / factor, 0.0)
+    dry = h_new <= H_DRY
+    hu_new = np.where(dry, 0.0, hu_new)
+    hv_new = np.where(dry, 0.0, hv_new)
 
     vols = {"rain": v_rain, "infil": v_infil, "boundary": v_bnd, "clip": v_clip}
     return h_new, hu_new, hv_new, vols
 
 
 def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow=None,
-        cfl=0.45, dt_max=60.0, h_arrival=0.05, max_steps=10_000_000):
+        cfl=None, dt_max=60.0, h_arrival=0.05, max_steps=10_000_000,
+        probes=None, probe_dt=60.0, order=2):
     """Integrate from t=0 to t_end.
 
+    order:  2 (default) = linear reconstruction + Heun; 1 = first order + Euler.
+    cfl:    default 0.45 for order 1 and 0.25 for order 2.
     rain:   rate [m/s], a number, an array (ny, nx) or a function rain(t).
     inflow: point inflow, a function inflow(t) -> (cells, Q). cells is an index
             (tuple of arrays) into (ny, nx); Q [m^3/s] is shared equally by the cells.
             The water enters with zero momentum (a mass source, like a manhole).
+    probes: cell indices (rows, cols) to record h and speed every probe_dt seconds.
+            The record is taken at the end of the first step that reaches each time.
     Returns a dict with the final state, peak depth, arrival time and the volume budget.
     """
     bc = bc or {s: "wall" for s in SIDES}
+    if cfl is None:
+        cfl = 0.45 if order == 1 else 0.25      # order 2 needs about half for h >= 0
     h, hu, hv = (np.array(a, dtype=float) for a in (h, hu, hv))
     z = np.asarray(z, dtype=float)
     cell = dx * dy
     v0 = cell * h.sum()
-    tot = {"rain": 0.0, "infil": 0.0, "boundary": 0.0, "clip": 0.0, "inflow": 0.0}
+    tot = {"rain": 0.0, "infil": 0.0, "boundary": 0.0, "clip": 0.0, "inflow": 0.0, "halvings": 0}
     h_max = h.copy()
     t_arr = np.where(h >= h_arrival, 0.0, np.inf)
     t, k, wall0 = 0.0, 0, time.perf_counter()
+    rec = {"t": [], "h": [], "speed": []}
+
+    def record():
+        hp = h[probes]
+        sp = np.hypot(_velocity(hp, hu[probes]), _velocity(hp, hv[probes]))
+        rec["t"].append(t)
+        rec["h"].append(hp.copy())
+        rec["speed"].append(sp)
+
+    if probes is not None:
+        record()
     while t < t_end and k < max_steps:
         dt = min(stable_dt(h, hu, hv, dx, dy, cfl, dt_max), t_end - t)
         r = rain(t) if callable(rain) else rain
-        h, hu, hv, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil)
+        # Positivity guard: a step that makes any h < 0 is discarded and repeated with
+        # dt/2. The CFL estimate uses |u| + c, but a front into a dry cell moves at u + 2c.
+        for _ in range(12):
+            h1, hu1, hv1, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil, order)
+            if vols["clip"] == 0.0:
+                break
+            dt *= 0.5
+            tot["halvings"] += 1
+        h, hu, hv = h1, hu1, hv1
         for key in vols:
             tot[key] += vols[key]
         if inflow is not None:
@@ -229,6 +354,8 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         k += 1
         np.maximum(h_max, h, out=h_max)
         t_arr = np.where(np.isinf(t_arr) & (h >= h_arrival), t, t_arr)
+        if probes is not None and t >= rec["t"][-1] + probe_dt - 1e-9:
+            record()
     wall = time.perf_counter() - wall0
     v_end = cell * h.sum()
     expected = v0 + tot["rain"] + tot["inflow"] - tot["infil"] + tot["boundary"]
@@ -238,6 +365,7 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         "volume_start": v0, "volume_end": v_end, "volumes": tot,
         "mass_error": v_end - expected,        # includes any clipped volume
         "wall_time_s": wall,
+        "probes": {k: np.array(v) for k, v in rec.items()} if probes is not None else None,
         "cell_updates_per_s": h.size * k / wall if wall > 0 else float("nan"),
     }
 
