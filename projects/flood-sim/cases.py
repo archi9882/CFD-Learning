@@ -25,16 +25,33 @@ def _grid(nx, ny, dx):
     return np.meshgrid(x, y)
 
 
-def bumpy_bed(nx=64, ny=48, dx=20.0, seed=0):
-    """Smooth hills of random height and position. Some hills rise above 0.5 m."""
-    X, Y = _grid(nx, ny, dx)
+def bumpy_fn(Lx, Ly, seed=0, scale=20.0):
+    """Smooth hills of random height and position, as a function z(X, Y) [m].
+
+    The hills have fixed physical sizes, so the bed is the same surface on every grid.
+    """
     rng = np.random.default_rng(seed)
-    z = np.zeros_like(X)
-    for _ in range(12):
-        x0, y0 = rng.uniform(0, nx * dx), rng.uniform(0, ny * dx)
-        a, r = rng.uniform(0.2, 0.9), rng.uniform(2, 8) * dx
-        z += a * np.exp(-((X - x0) ** 2 + (Y - y0) ** 2) / r ** 2)
+    hills = [(rng.uniform(0, Lx), rng.uniform(0, Ly), rng.uniform(0.2, 0.9),
+              rng.uniform(2, 8) * scale) for _ in range(12)]
+
+    def z(X, Y):
+        out = np.zeros_like(np.asarray(X, dtype=float))
+        for x0, y0, a, r in hills:
+            out = out + a * np.exp(-((X - x0) ** 2 + (Y - y0) ** 2) / r ** 2)
+        return out
     return z
+
+
+def bumpy_bed(nx=64, ny=48, dx=20.0, seed=0):
+    """Bumpy bed sampled at the cell centres. Some hills rise above 0.5 m."""
+    X, Y = _grid(nx, ny, dx)
+    return bumpy_fn(nx * dx, ny * dx, seed)(X, Y)
+
+
+def basin_bed_fn(Lx=1280.0, Ly=960.0):
+    """Rain-basin bed z(X, Y): a valley that drains to a low corner, plus hills."""
+    hills = bumpy_fn(Lx, Ly, seed=1)
+    return lambda X, Y: 0.002 * X + 0.001 * Y + 2.0 * ((X - Lx / 2) / Lx) ** 2 + hills(X, Y)
 
 
 def lake_at_rest(t_end=600.0, nx=64, ny=48, dx=20.0, eta=0.5, n=0.03):
@@ -51,11 +68,10 @@ def lake_at_rest(t_end=600.0, nx=64, ny=48, dx=20.0, eta=0.5, n=0.03):
     return out
 
 
-def rain_basin(t_end=3600.0, nx=64, ny=48, dx=20.0, n=0.05, rain_mm_h=50.0, rain_s=1800.0):
+def rain_basin(t_end=3600.0, dx=20.0, n=0.05, rain_mm_h=50.0, rain_s=1800.0, L=(1280.0, 960.0)):
+    nx, ny = int(round(L[0] / dx)), int(round(L[1] / dx))
     X, Y = _grid(nx, ny, dx)
-    Lx, Ly = nx * dx, ny * dx
-    # A valley that drains to a low corner, plus hills. Water collects in the low parts.
-    z = 0.002 * X + 0.001 * Y + 2.0 * ((X - Lx / 2) / Lx) ** 2 + bumpy_bed(nx, ny, dx, seed=1)
+    z = basin_bed_fn(*L)(X, Y)
     h = np.zeros_like(z)
     rain = lambda t: rain_mm_h * MM_PER_H if t < rain_s else 0.0
     out = swe2d.run(h, h, h, z, dx, dx, t_end, n=n, rain=rain)

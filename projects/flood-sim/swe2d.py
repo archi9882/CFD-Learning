@@ -24,11 +24,16 @@ Numerics:
       rest exactly at rest, also when islands stick out of the water (wet/dry).
     - Time step: explicit Euler, dt = CFL / max((|u|+c)/dx + (|v|+c)/dy).
     - Rain and infiltration: added after the flux update (operator splitting).
-    - Friction: semi-implicit. q_new = q / (1 + dt g n^2 |U| / h^(4/3)). It cannot reverse the flow.
+    - Friction: semi-implicit. q_new = q* / (1 + dt g n^2 |U^old| / h_new^(4/3)).
+      q* is q after the flux update; |U^old| is the speed at the start of the step.
+      It cannot reverse the flow, and a steady state does not depend on dt.
     - Velocity is zero in cells with h <= H_DRY. Mass is never removed by this rule.
 
 Boundary conditions: each side ('west', 'east', 'south', 'north') is 'wall'
-(reflective, zero normal flux) or 'open' (transmissive, zero gradient).
+(reflective, zero normal flux) or 'open' (zero gradient of h, u, v; the bed slope
+continues into the ghost cell, so a uniform flow leaves without a backwater).
+
+Point inflow: a mass source in chosen cells, Q [m^3/s], with zero momentum.
 
 Usage (smoke test: a 1D dam break on 200 cells):
     python swe2d.py
@@ -54,6 +59,24 @@ def _pad(a, bc, flip_x=False, flip_y=False):
             p[0, :] = -p[0, :]
         if bc["north"] == "wall":
             p[-1, :] = -p[-1, :]
+    return p
+
+
+def _pad_bed(z, bc):
+    """Ghost bed: mirror at walls, linear extrapolation at open sides.
+
+    The extrapolation continues the bed slope out of the domain. With zero-gradient
+    depth this is a normal-flow outlet: a uniform flow leaves without a backwater.
+    """
+    p = np.pad(z, 1, mode="edge")
+    if bc["west"] == "open" and z.shape[1] > 1:
+        p[1:-1, 0] = 2 * z[:, 0] - z[:, 1]
+    if bc["east"] == "open" and z.shape[1] > 1:
+        p[1:-1, -1] = 2 * z[:, -1] - z[:, -2]
+    if bc["south"] == "open" and z.shape[0] > 1:
+        p[0, 1:-1] = 2 * z[0, :] - z[1, :]
+    if bc["north"] == "open" and z.shape[0] > 1:
+        p[-1, 1:-1] = 2 * z[-1, :] - z[-2, :]
     return p
 
 
@@ -123,7 +146,7 @@ def stable_dt(h, hu, hv, dx, dy, cfl, dt_max):
 
 def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0):
     """Advance one time step. Returns the new state and the water volumes of this step [m^3]."""
-    hp, zp = _pad(h, bc), _pad(z, bc)
+    hp, zp = _pad(h, bc), _pad_bed(z, bc)
     up = _pad(_velocity(h, hu), bc, flip_x=True)
     vp = _pad(_velocity(h, hv), bc, flip_y=True)
 
@@ -160,9 +183,11 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0):
     h_new[neg] = 0.0
 
     # Semi-implicit Manning friction. Dry cells keep no momentum.
+    # The speed comes from the start of the step. If it came from the provisional q
+    # after the flux update, the steady state would depend on dt (found in gate 2b).
     wet = h_new > H_DRY
     hw = np.where(wet, h_new, 1.0)
-    speed = np.sqrt(hu_new ** 2 + hv_new ** 2) / hw
+    speed = np.hypot(_velocity(h, hu), _velocity(h, hv))
     factor = 1.0 + dt * G * n ** 2 * speed / hw ** (4.0 / 3.0)
     hu_new = np.where(wet, hu_new / factor, 0.0)
     hv_new = np.where(wet, hv_new / factor, 0.0)
@@ -171,11 +196,14 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0):
     return h_new, hu_new, hv_new, vols
 
 
-def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0,
+def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow=None,
         cfl=0.45, dt_max=60.0, h_arrival=0.05, max_steps=10_000_000):
     """Integrate from t=0 to t_end.
 
-    rain: rate [m/s], a number, an array (ny, nx) or a function rain(t).
+    rain:   rate [m/s], a number, an array (ny, nx) or a function rain(t).
+    inflow: point inflow, a function inflow(t) -> (cells, Q). cells is an index
+            (tuple of arrays) into (ny, nx); Q [m^3/s] is shared equally by the cells.
+            The water enters with zero momentum (a mass source, like a manhole).
     Returns a dict with the final state, peak depth, arrival time and the volume budget.
     """
     bc = bc or {s: "wall" for s in SIDES}
@@ -183,7 +211,7 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0,
     z = np.asarray(z, dtype=float)
     cell = dx * dy
     v0 = cell * h.sum()
-    tot = {"rain": 0.0, "infil": 0.0, "boundary": 0.0, "clip": 0.0}
+    tot = {"rain": 0.0, "infil": 0.0, "boundary": 0.0, "clip": 0.0, "inflow": 0.0}
     h_max = h.copy()
     t_arr = np.where(h >= h_arrival, 0.0, np.inf)
     t, k, wall0 = 0.0, 0, time.perf_counter()
@@ -191,15 +219,19 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0,
         dt = min(stable_dt(h, hu, hv, dx, dy, cfl, dt_max), t_end - t)
         r = rain(t) if callable(rain) else rain
         h, hu, hv, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil)
-        for key in tot:
+        for key in vols:
             tot[key] += vols[key]
+        if inflow is not None:
+            cells, Q = inflow(t)
+            h[cells] += Q * dt / (cell * h[cells].size)
+            tot["inflow"] += Q * dt
         t += dt
         k += 1
         np.maximum(h_max, h, out=h_max)
         t_arr = np.where(np.isinf(t_arr) & (h >= h_arrival), t, t_arr)
     wall = time.perf_counter() - wall0
     v_end = cell * h.sum()
-    expected = v0 + tot["rain"] - tot["infil"] + tot["boundary"]
+    expected = v0 + tot["rain"] + tot["inflow"] - tot["infil"] + tot["boundary"]
     return {
         "h": h, "hu": hu, "hv": hv, "t": t, "steps": k,
         "h_max": h_max, "t_arrival": t_arr,
