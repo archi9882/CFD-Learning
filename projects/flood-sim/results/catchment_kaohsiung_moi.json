@@ -1,0 +1,24 @@
+{
+ "box": "kaohsiung",
+ "source": "moi",
+ "crs": "EPSG:3826",
+ "x0": 175990.0,
+ "y0": 2501990.0,
+ "dx": 20.0,
+ "n": 250,
+ "bed_min_m": -2.87,
+ "bed_max_m": 43.53,
+ "bed_mean_m": 4.45953104,
+ "bed_fraction_below_1m": 0.026016,
+ "slope_median": 0.008609587678861283,
+ "slope_p90": 0.028802126657592478,
+ "depression_volume_m3": 2269876.0000000005,
+ "depression_volume_mm_over_box": 90.79504000000001,
+ "depression_area_fraction_gt_5cm": 0.250912,
+ "edge_sides_mean_m": {
+  "south": 3.1235199999999996,
+  "north": 6.6691199999999995,
+  "west": 5.94712,
+  "east": 7.33716
+ }
+}

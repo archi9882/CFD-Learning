@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reproduce every number and figure in this project's README.
 # Run from any folder. Activate your Python environment first (needs anuga for gate 2c).
-# Time with numba on 4 cores: about 1.5 hours (Test 5 is the longest part). ANUGA results are cached in results/*.npz.
+# Time with numba on 4 cores: about 1.5 hours for steps 1-2 (Test 5 is the longest part), 2 hours for step 3. ANUGA results are cached in results/*.npz.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p results figures
@@ -13,3 +13,11 @@ python verify_rain_slope.py --anuga      # gate 2b thin rain-fed film on a slope
 python anuga_check.py                    # gate 2c cross-check with ANUGA (rain basin)
 python ea_tests.py test4 test2 test2study # gate 2d Environment Agency tests 2, 4 (downloads data)
 python ea_dambreak.py                    # gate 2e Environment Agency tests 5, 6A, 6B + similarity
+
+# Step 3: real catchment (Kaohsiung Sanmin, Typhoon Gaemi). About 2 hours more with Numba on 4 cores.
+python -m pytest -q test_metrics.py      # metrics and bed-conditioning tests
+python catchment.py kaohsiung moi        # bed checks of the 20 m DTM crop
+python event.py synthetic 1              # pipeline test with a made-up storm (~2 min)
+python event.py gaemi 20 0.6 0           # no sewer, sea level 0.6 m (assumed)
+python event.py gaemi 20 0.6 20          # sewer as a 20 mm/h sink
+python event.py gaemi 20 1.36 20         # the same with sea level 1.36 m

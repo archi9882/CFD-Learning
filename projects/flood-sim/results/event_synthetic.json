@@ -1,0 +1,151 @@
+{
+ "case": "synthetic",
+ "hours": 1.0,
+ "rain_mm_per_hour": [
+  40.00000000000001
+ ],
+ "tide": "0.2 + 0.4 sin(2 pi t / 12.42 h) m (made up)",
+ "manning_n": 0.03,
+ "sewer_mm_h": 0.0,
+ "probes": [
+  "mouth",
+  "sanmin",
+  "upstream"
+ ],
+ "bed": {
+  "channel_cells": 1322,
+  "carved_cells": 53,
+  "carve_level_m": 0.09,
+  "channel_depth_added_m": 0.0,
+  "carve_max_removed_m": 5.5600000000000005,
+  "closed_pieces": [
+   {
+    "cells": 10,
+    "rows": [
+     93,
+     95
+    ],
+    "cols": [
+     44,
+     51
+    ],
+    "carve_cells": 4,
+    "carve_max_bed_m": 2.72,
+    "joined": true
+   },
+   {
+    "cells": 13,
+    "rows": [
+     161,
+     166
+    ],
+    "cols": [
+     18,
+     21
+    ],
+    "carve_cells": 8,
+    "carve_max_bed_m": 2.5,
+    "joined": true
+   },
+   {
+    "cells": 112,
+    "rows": [
+     162,
+     188
+    ],
+    "cols": [
+     11,
+     43
+    ],
+    "carve_cells": 4,
+    "carve_max_bed_m": 1.67,
+    "joined": true
+   },
+   {
+    "cells": 25,
+    "rows": [
+     167,
+     173
+    ],
+    "cols": [
+     25,
+     35
+    ],
+    "carve_cells": 3,
+    "carve_max_bed_m": 2.93,
+    "joined": true
+   },
+   {
+    "cells": 82,
+    "rows": [
+     182,
+     198
+    ],
+    "cols": [
+     63,
+     109
+    ],
+    "carve_cells": 12,
+    "carve_max_bed_m": 3.97,
+    "joined": true
+   },
+   {
+    "cells": 42,
+    "rows": [
+     197,
+     203
+    ],
+    "cols": [
+     110,
+     120
+    ],
+    "carve_cells": 1,
+    "carve_max_bed_m": 2.81,
+    "joined": true
+   },
+   {
+    "cells": 44,
+    "rows": [
+     198,
+     207
+    ],
+    "cols": [
+     123,
+     141
+    ],
+    "carve_cells": 2,
+    "carve_max_bed_m": 4.57,
+    "joined": true
+   },
+   {
+    "cells": 10,
+    "rows": [
+     219,
+     227
+    ],
+    "cols": [
+     166,
+     167
+    ],
+    "carve_cells": 23,
+    "carve_max_bed_m": 5.65,
+    "joined": true
+   }
+  ],
+  "tidal_cells": 49,
+  "initial_volume_m3": 43800.0
+ },
+ "steps": 5694,
+ "wall_time_s": 95.18150866000008,
+ "backend": "numba",
+ "cell_updates_per_s": 3738909.006698231,
+ "rain_m3": 999960.6453218075,
+ "sewer_sink_m3": 0.0,
+ "boundary_m3": -4530.369444977167,
+ "tide_cells_m3": 16308.140188196927,
+ "clip_m3": 0.0,
+ "halvings": 0,
+ "mass_error_m3": -4.423782229423523e-09,
+ "flooded_area_km2_hmax_gt_0p1m": 3.9224,
+ "flooded_area_km2_hmax_gt_0p3m": 0.368
+}
