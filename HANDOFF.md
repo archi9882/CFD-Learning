@@ -39,9 +39,11 @@ Last update: 2026-12-23
   - README section "Errors that I found in my own output" lists 9 items.
   - `bash projects/flood-sim/run_all.sh` runs everything in about 1.5 hours (Numba, 4 cores).
   - PR 6 (steps 1, 2, Numba, EA Tests 5 and 6) is merged.
-  - Step 3 started. Event: Typhoon Gaemi (July 2024). Catchment: Yongkang and Rende, Tainan,
-    5 x 5 km, 20 m grid in EPSG:3826 (x 170540-175540, y 2543380-2548380). It is the urban box
-    with the most IoW flood sensors (34) in the live Civil IoT API.
+  - Step 3 started. See `projects/flood-sim/SITE_SELECTION.md` (all-Taiwan comparison).
+    Recommendation: Kaohsiung Sanmin / Love River basin, Typhoon Gaemi (July 2024).
+    The first choice (Yongkang-Rende, Tainan) was rejected: Gaemi caused only 18 flood points
+    there, and the first search covered only southern Taiwan. `catchment.py` still has the
+    Tainan box; change it when the Kaohsiung box is set.
   - `catchment.py` builds the bed. Stand-in: Copernicus GLO-30 (a DSM). It shows 363 mm of
     closed depressions over the box and a median slope of 0.048: buildings and trees make
     false walls. So a DSM is not usable for urban rain-on-grid. The MOI 20 m DTM is necessary.
@@ -52,7 +54,7 @@ Last update: 2026-12-23
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
 3. Add `lbfgs_iters` to the run JSON in `pinn.py`.
 4. Start a seed study for the PINN runs. Each setting has one seed only.
-5. Flood simulator step 3: Archi downloads the MOI Tainan 20 m DTM (TGOS blocks this cloud
+5. Flood simulator step 3: Archi downloads the MOI Kaohsiung 20 m DTM (TGOS blocks this cloud
    machine, HTTP 403) and the Civil IoT history for July 2024 (history.colife.org.tw has an
    expired certificate). The live STA API (sta.colife.org.tw) keeps only about one day.
    Then: run `catchment.py moi <file>`, check Gaemi rain and sensor depths, run the event.
@@ -65,7 +67,8 @@ Last update: 2026-12-23
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
 - How many seeds are necessary to show a real difference between the PINN settings?
 - Which Docker images to use for OpenFOAM and SU2? Not decided.
-- Flood simulator: did Yongkang and Rende flood during Gaemi? Check the sensor history first.
+- Flood simulator: where exactly in Sanmin did the sensors record water during Gaemi? This sets the box.
+- Flood simulator: tide level at the Love River outlet in July 2024? Not confirmed.
 - Flood simulator: the box has no sewers and cuts across drainage. How to set the boundaries?
 - Flood simulator: which coordinate system does the 20 m DTM use? Read the header file.
 - Flood simulator: how long can a planner wait for one result? This decides how much speed-up is necessary.
