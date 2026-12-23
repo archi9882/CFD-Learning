@@ -334,10 +334,13 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         record()
     while t < t_end and k < max_steps:
         dt = min(stable_dt(h, hu, hv, dx, dy, cfl, dt_max), t_end - t)
-        r = rain(t) if callable(rain) else rain
         # Positivity guard: a step that makes any h < 0 is discarded and repeated with
         # dt/2. The CFL estimate uses |u| + c, but a front into a dry cell moves at u + 2c.
+        # Rain and inflow are the trapezoid mean over the step: exact for a piecewise-linear
+        # hydrograph. The value at the step start lost 0.25% of the EA Test 2 inflow,
+        # because dt is large (60 s) while the bed is still dry.
         for _ in range(12):
+            r = 0.5 * (np.asarray(rain(t)) + np.asarray(rain(t + dt))) if callable(rain) else rain
             h1, hu1, hv1, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil, order)
             if vols["clip"] == 0.0:
                 break
@@ -347,7 +350,8 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         for key in vols:
             tot[key] += vols[key]
         if inflow is not None:
-            cells, Q = inflow(t)
+            cells, Q0 = inflow(t)
+            Q = 0.5 * (Q0 + inflow(t + dt)[1])
             h[cells] += Q * dt / (cell * h[cells].size)
             tot["inflow"] += Q * dt
         t += dt

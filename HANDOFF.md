@@ -16,14 +16,19 @@ Last update: 2026-12-23
 - `run_all.sh` was not run again in full after the move to this repository.
   The committed figures and JSON files come from the earlier runs.
 - The `.npz` files are not in the repository. `analyze.py` needs them.
-- Project `flood-sim` is in `projects/flood-sim/`. Blueprint step 1 is done.
-  - 2D first-order finite volume solver: HLL flux, hydrostatic reconstruction, rain,
-    infiltration, semi-implicit Manning friction, wet/dry. NumPy only.
-  - Gate 1 passes: lake at rest with dry islands and mass budgets close at about 1e-16.
-    A mutation test shows that the lake test can fail.
-  - Gate 2a passes: Ritter and Stoker dam breaks converge. Observed order 0.60 to 0.84.
-  - Speed: 5.3e6 to 5.4e6 cell updates/s. Estimate for the 5 km / 20 m / 6 h case: about 3.5 min.
-  - `bash projects/flood-sim/run_all.sh` runs everything in under 1 minute.
+- Project `flood-sim` is in `projects/flood-sim/`. Blueprint steps 1 and 2 are done.
+  - 2D finite volume solver: HLL flux, hydrostatic reconstruction, rain, infiltration,
+    point inflow, semi-implicit Manning friction, wet/dry. Order 2 is the default
+    (minmod reconstruction of h, eta, u, v and Heun). NumPy only.
+  - Gate 1: lake at rest and mass budgets close at about 1e-16, both orders.
+  - Gate 2a: Ritter and Stoker dam breaks converge.
+  - Gate 2b: friction decay exact; uniform flow exact with order 2; thin rain-fed film
+    on a slope 0.5% error with order 2 on every grid from 20 m to 1.25 m.
+    Order 1 gives about half the correct depth there. This was the main finding.
+  - Gate 2c: difference to ANUGA 4.2.0 falls with refinement on the rain-basin case.
+  - Gate 2d: EA Tests 2 and 4 agree with the report graphs (read by eye).
+  - README section "Errors that I found in my own output" lists 6 errors and fixes.
+  - `bash projects/flood-sim/run_all.sh` runs everything in about 1 hour.
 
 ## Next steps
 
@@ -31,9 +36,10 @@ Last update: 2026-12-23
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
 3. Add `lbfgs_iters` to the run JSON in `pinn.py`.
 4. Start a seed study for the PINN runs. Each setting has one seed only.
-5. Flood simulator, step 2: verify friction against an analytic case, then the
-   Environment Agency 2D tests 2, 5, 6, 8A, then an ANUGA cross-check.
-6. Later: set up Docker for OpenFOAM and SU2 work.
+5. Flood simulator: accelerate the solver with Numba. Order 2 is about 5x slower than order 1.
+   Then run EA Test 4 at the specified 5 m grid, and EA Tests 5 and 6.
+6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
+7. Later: set up Docker for OpenFOAM and SU2 work.
 
 ## Open questions
 
@@ -42,7 +48,10 @@ Last update: 2026-12-23
 - Which Docker images to use for OpenFOAM and SU2? Not decided.
 - Flood simulator: which catchment comes first? Not decided.
 - Flood simulator: which coordinate system does the 20 m DTM use? Read the header file.
-- Flood simulator: how long can a planner wait for one result? If under about 4 min, add Numba before an FNO.
+- Flood simulator: how long can a planner wait for one result? This decides how much speed-up is necessary.
+- Flood simulator: is the 0.5% rain-film error the kinematic-wave reference itself? A full SWE reference would confirm it.
+- Flood simulator: why does ANUGA (DE0) keep the rain film at rest for the first 600 s? Not explained.
+- Flood simulator: the Ritter dry-front order falls to 0.41 with order 2 on fine grids. Cause not confirmed.
 
 ## Key decisions
 
@@ -56,6 +65,9 @@ Last update: 2026-12-23
 - Flood simulator: own finite volume solver first, then a check against ANUGA.
   Add an FNO only if the validated solver is too slow. Archi approved the start (2026-12-23).
 - Flood simulator units are SI, not nondimensional. Manning n and rain data are dimensional.
+- Flood simulator default is order 2 (CFL 0.25). Order 1 stays as an option and in the tests.
+  Reason: order 1 fails for thin rain-fed films when S dx / h > 1, which is normal on a 20 m grid.
+- EA benchmark data: download with checksum to `projects/flood-sim/data/`. Do not commit it.
 - Flood simulator, first user: urban planners (decided by Archi, 2026-12-23).
   They compare scenarios, for example with and without a detention pond.
   So version 1 must show two scenarios side by side and a depth difference map.

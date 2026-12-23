@@ -152,7 +152,10 @@ def test2(dx=20.0):
         res["points"][int(pts[k, 0])] = {
             "bed_m": float(zp[k]), "final_level_m": float(lvl[-1]) if wet[-1] else None,
             "final_depth_m": float(pr["h"][-1, k]), "peak_level_m": float(lvl.max()),
-            "level_change_last_6h_m": float(lvl[-1] - lvl[-73])}
+            "level_change_last_6h_m": float(lvl[-1] - lvl[-73]),
+            "level_24h_m": float(np.interp(24 * 3600.0, pr["t"], lvl)),
+            "arrival_h_rise_1cm": float(pr["t"][np.argmax(pr["h"][:, k] > 0.01)] / 3600)
+            if (pr["h"][:, k] > 0.01).any() else None}
     return res, pr, z, out["h"], zp
 
 
@@ -194,8 +197,9 @@ if __name__ == "__main__":
         print(f"test2: wall {r['wall_s']:.0f} s, inflow {r['inflow_volume_m3']:.1f} m3, "
               f"final {r['final_volume_m3']:.1f} m3, mass err {r['relative_mass_error']:.1e}")
         for k, p in r["points"].items():
-            print(f"   point {k:2d}: bed {p['bed_m']:.3f}  final level {p['final_level_m']}  "
-                  f"peak {p['peak_level_m']:.3f}  change last 6 h {p['level_change_last_6h_m']:+.4f}")
+            print(f"   point {k:2d}: bed {p['bed_m']:.3f}  peak {p['peak_level_m']:.3f}  "
+                  f"24 h {p['level_24h_m']:.3f}  48 h {p['final_level_m']}  "
+                  f"change last 6 h {p['level_change_last_6h_m']:+.4f}  arrival {p['arrival_h_rise_1cm']} h")
         fig, ax = plt.subplots(1, 2, figsize=(11, 4.5))
         im = ax[0].imshow(np.where(hfin > 0.01, hfin, np.nan), origin="lower", cmap="Blues",
                           extent=[0, 2000, 0, 2000])
