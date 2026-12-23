@@ -4,6 +4,9 @@ scipy
 matplotlib
 pytest
 
+# flood-sim cross-check (anuga_check.py, verify_rain_slope.py --anuga); tested with anuga 4.2.0
+anuga
+
 # PINN (projects/pinn-cavity/pinn.py), TensorFlow backend, CPU only
 deepxde
 tensorflow
