@@ -67,6 +67,9 @@ Last update: 2026-12-28
     kept as a cross-check (sink run arrival +0.3 h: the hourly mean hides bursts above 20 mm/h).
     Caveat: 20 mm/h comes from the same sensor data (onset rain rate), so it is a fit.
 
+- Progress tracker for the flood simulator: https://claude.ai/artifact/XBK25B4gYywHe4hMNStZrH
+  It shows the six blueprint steps. Update its JSON data block when a step or item changes.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
