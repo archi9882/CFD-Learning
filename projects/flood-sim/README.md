@@ -309,10 +309,10 @@ The data sources are in `events/kaemi/DATA_SOURCES.md`.
 | Love River channel | LiDAR sees the water surface (about 0.1 m), not the river bed. Bridge decks (1.7-5.7 m) cut the channel into closed ponds. `event.py` opens them by a least-cost path, and opens 45-degree channels at corner contacts: 114 cells. | guess; check with a bridge map |
 | Sea level at the mouth | Constant 0.6 m or 1.36 m in the tidal cells (49 cells at the south and west edges). The tide series is missing. NCDR gives a 136 cm peak at the Kaohsiung tide station with no datum. | assumption |
 | Other box edges | "outflow" (water leaves, none enters) | assumption |
-| Rain | 14 CWA hourly gauges, inverse distance squared. Box mean 461 mm in the 30 h from 2024-07-24 12:00 UTC. | third-party archive of official data |
+| Rain | 14 CWA gauges, official 10 min values (Civil IoT history), inverse distance squared. Box mean 440.50 mm in the 20 h from 2024-07-24 12:00 UTC. The hourly third-party copy gives the same total. | official data |
 | Sewers and pumps | Not modelled as pipes. Sensitivity: a uniform sink of 0 or 20 mm/h. | assumption |
 | Buildings | Not in the bed. One Manning n = 0.03 for all surfaces. | assumption |
-| Validation | 16 Civil IoT flood sensors in the box (depth above the road, about 10 min). | third-party snapshots of official data |
+| Validation | 16 Civil IoT flood sensors in the box (depth above the road, about 10 min), official history files. The third-party snapshots have the same peaks. | official data |
 
 Two model values are compared with each sensor:
 
@@ -324,10 +324,29 @@ Two model values are compared with each sensor:
 
 ### Results
 
-Runs (20 h from 2024-07-24 12:00 UTC unless noted; `gaemi_v1_30h_nodiag` is the first run:
-30 h, before the 45-degree channel fix). Tag = sea level [m] and sewer sink [mm/h].
+Main runs: official 10 min rain, 20 h from 2024-07-24 12:00 UTC. The tag gives the sea level [m]
+and the sewer sink [mm/h]; `_r10` = 10 min rain.
 
 Model value **street level**:
+
+| run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
+|---|---|---|---|---|---|---|---|---|---|
+| gaemi_tide0.6_sewer0_r10 | 0.22 | 0.30 | 0.34 | 14/0/2 | 0.88 | -6.8 | 0.2 | -9.1e-08 | 32 |
+| gaemi_tide0.6_sewer20_r10 | -0.16 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | 1.3e-07 | 18 |
+| gaemi_tide1.36_sewer20_r10 | -0.10 | 0.25 | 0.37 | 13/1/2 | 0.81 | -0.3 | 1.2 | 2.9e-07 | 23 |
+
+Model value **centre cell**:
+
+| run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
+|---|---|---|---|---|---|---|---|---|---|
+| gaemi_tide0.6_sewer0_r10 | 0.45 | 0.45 | 0.70 | 14/0/1 | 0.93 | -7.4 | 0.2 | -9.1e-08 | 32 |
+| gaemi_tide0.6_sewer20_r10 | 0.05 | 0.22 | 0.36 | 13/1/1 | 0.87 | -0.4 | 0.8 | 1.3e-07 | 18 |
+| gaemi_tide1.36_sewer20_r10 | 0.13 | 0.23 | 0.42 | 14/0/1 | 0.93 | -1.2 | 1.1 | 2.9e-07 | 23 |
+
+Cross-check runs with the hourly rain (third-party CODIS copy; `gaemi_v1_30h_nodiag` is the
+first run: 30 h, before the 45-degree channel fix). Same sensors (official file).
+
+Street level:
 
 | run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
 |---|---|---|---|---|---|---|---|---|---|
@@ -336,7 +355,7 @@ Model value **street level**:
 | gaemi_tide0.6_sewer20 | -0.18 | 0.26 | 0.39 | 13/1/2 | 0.81 | 0.3 | 1.1 | 3.7e-09 | 23 |
 | gaemi_tide1.36_sewer20 | -0.13 | 0.25 | 0.38 | 13/1/2 | 0.81 | 0.3 | 1.3 | -6.8e-08 | 28 |
 
-Model value **centre cell**:
+Centre cell:
 
 | run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
 |---|---|---|---|---|---|---|---|---|---|
@@ -346,8 +365,8 @@ Model value **centre cell**:
 | gaemi_tide1.36_sewer20 | 0.10 | 0.23 | 0.40 | 14/0/1 | 0.93 | -0.6 | 1.2 | -6.8e-08 | 28 |
 
 Wall time: Numba, 4 cores, 250 x 250 cells; other runs shared the CPU part of the time.
-Flooded area (peak depth > 0.10 m): 13.0 km^2 without sink, 9.7 km^2 with the 20 mm/h sink
-(of 25 km^2). Figures: `figures/14_event_<tag>.png`.
+Flooded area (peak depth > 0.10 m, 10 min rain): 13.3 km^2 without sink, 10.3 km^2 with the
+20 mm/h sink (of 25 km^2). Figures: `figures/14_event_<tag>.png`.
 
 Threshold for "flooded": 0.10 m. H/M/F = hits, misses, false alarms over the 16 sensors.
 Arrival bias = model minus sensor time of the first 0.10 m (negative = model too early).
@@ -356,35 +375,40 @@ matters here comes from the assumptions in the table above, not from random numb
 
 ### What the comparison shows
 
-1. **The missing sewers leave three marks.** Without a sink the model floods 6.4 to 7.5 h too
-   early, peaks 0.21 to 0.44 m too deep (mean bias), and keeps the water after the rain stops.
+1. **The missing sewers leave three marks.** Without a sink the model floods 6.8 to 7.4 h too
+   early, peaks 0.22 to 0.45 m too deep (mean bias), and keeps the water after the rain stops.
    The sensors stay dry until the rain exceeds about 20 mm/h (07-24 21:00 UTC onward) and drain
-   within about 2 h after the peak. Before the second run I predicted that a 20 mm/h sink would
-   move the arrival close to the sensors. Result: arrival bias +0.3 h. The prediction held.
-2. **The sink fixes the onset, not the recession.** With 20 mm/h the model still drains much
+   within about 2 h after the peak. Before the hourly-rain sink run I predicted that a 20 mm/h
+   sink would move the arrival close to the sensors. Result: arrival bias +0.3 h (hourly rain),
+   -0.3 to -0.4 h (10 min rain). The prediction held.
+2. **Rain resolution matters for a threshold.** The 10 min rain has short bursts above 20 mm/h
+   that the hourly mean hides. A sink acts like a threshold on the intensity, so the bursts start
+   the flooding earlier: the arrival bias moves from +0.3 h to -0.3 h. The totals are the same.
+3. **The sink fixes the onset, not the recession.** With 20 mm/h the model still drains much
    slower than the sensors. A uniform sink cannot remove water fast from one street: inlets and
    pumping stations do that locally. Guess: a real pipe network with outfalls to the river is
    needed for the recession. Test: a 1D sewer model, or the pumping-station records.
-3. **20 mm/h is not a measured value.** I chose it from the rain rate at which the sensors start
+4. **20 mm/h is not a measured value.** I chose it from the rain rate at which the sensors start
    to read water. So the good arrival time partly comes from a fit to the same data. The
    Kaohsiung sewer design intensity would give an independent value.
-4. **Representativeness.** FL0002 stands on a street next to a 45-degree canal. The centre cell
-   is the canal: 2.49 m (with sink) against 1.44 m measured; street level gives 0.24 m. Neither
-   value is right. The 20 m grid cannot resolve a street beside a canal.
-5. **What the model gets right.** With the sink, 13 of 14 flooded sensors are flooded in the
-   model, the mean peak time is 1.0 h late, and the peak depth error is within 0.2 m at
+5. **Representativeness.** FL0002 stands on a street next to a 45-degree canal. The centre cell
+   is the canal: 2.69 m (10 min rain, sink) against 1.44 m measured; street level gives much
+   less. Neither value is right. The 20 m grid cannot resolve a street beside a canal.
+6. **What the model gets right.** With the sink, 13 of 14 flooded sensors are flooded in the
+   model, the mean peak time is 0.8 to 0.9 h late, and the peak depth error is within 0.2 m at
    RV1050, RV1058, RV1053 and FL0003 (centre cell).
-6. **Sea level matters only near the river.** Sea level 1.36 m instead of 0.6 m raises the peak
-   by 0.10 to 0.16 m at the low riverside sensors (bed 0.9 to 1.5 m: RV1058, RV1052, RV1049,
-   RV1053, RV1047) and by 0.00 to 0.04 m on higher ground. The flooded area grows from 9.7 to
-   10.0 km^2. So the missing tide series limits the riverside results most.
+7. **Sea level matters only near the river.** Sea level 1.36 m instead of 0.6 m raises the peak
+   by 0.10 to 0.13 m at 7 sensors near the river (RV1058, RV1052, RV1049, RV1053, RV1047, FL0075,
+   FL0039), by 0.27 m in the canal cell of FL0002, and by 0.00 to 0.06 m at the other 8 (centre
+   cell, 10 min rain). The flooded area grows from 10.3
+   to 10.5 km^2. So the missing tide series limits the riverside results most.
 
 ### Step 3 limits
 
 - No tide series and no Love River stage. The sea level is a constant assumption.
 - No sewer network and no pumps. The sink is a uniform rate; it does not fill up or surcharge.
-- The rain and sensor data are third-party copies of official data. I did not compare them with
-  the official downloads. The hour convention of the rain values is not verified.
+- The rain and sensor data are official files from the Civil IoT history service. Its TLS
+  certificate had expired; the download accepted only the one pinned certificate (Archi's decision).
 - The carved bridge and channel cells are a guess from the bed alone.
 - The river channel has no depth below the LiDAR water surface.
 - One event and one grid (20 m). No grid study on the real catchment yet.
@@ -436,4 +460,4 @@ The verification chain caught each of these. Each one gave a plausible result be
 | `test_metrics.py` | Tests for the metrics and the bed conditioning |
 | `colife_history.py` | Downloader for the Civil IoT history archive (not used; see HANDOFF) |
 | `events/kaemi/` | Gaemi rain and sensor data, with DATA_SOURCES.md |
-| `run_all.sh` | Runs everything, about 3.5 hours with Numba on 4 cores |
+| `run_all.sh` | Runs everything, about 5 hours with Numba on 4 cores |

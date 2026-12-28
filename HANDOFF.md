@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-24
+Last update: 2026-12-28
 
 ## Current progress
 
@@ -59,10 +59,12 @@ Last update: 2026-12-24
     from the 14 CWA gauges (inverse distance), and compares with the 16 Civil IoT flood sensors
     in the box (`metrics.py`: peak depth error, CSI, arrival and peak time). Data comes from
     the data thread: `projects/flood-sim/events/kaemi/` (see its DATA_SOURCES.md; times UTC).
-  - Gaemi runs (README step 3 table). No sewer: arrival 6.4-7.5 h too early, peak bias +0.21 to
-    +0.44 m, no recession. Sewer as a 20 mm/h sink: arrival bias +0.3 h (predicted before the
-    run), peak bias -0.18 m (street level) / +0.01 m (centre cell), CSI 0.81-0.87. The recession
-    is still too slow. Sea level 1.36 m instead of 0.6 m: +0.10 to +0.16 m at riverside sensors.
+  - Gaemi runs (README step 3 table), official 10 min rain and official sensor files
+    (2026-12-28). No sewer: arrival 6.8-7.4 h too early, peak bias +0.22 to +0.45 m, no
+    recession. Sewer as a 20 mm/h sink: arrival bias -0.3 to -0.4 h, peak bias -0.16 m (street
+    level) / +0.05 m (centre cell), CSI 0.81-0.87. The recession is still too slow. Sea level
+    1.36 m instead of 0.6 m: +0.10 to +0.13 m at riverside sensors. The hourly-rain runs are
+    kept as a cross-check (sink run arrival +0.3 h: the hourly mean hides bursts above 20 mm/h).
     Caveat: 20 mm/h comes from the same sensor data (onset rain rate), so it is a fit.
 
 ## Next steps
@@ -87,8 +89,6 @@ Last update: 2026-12-24
   a 136 cm peak at the Kaohsiung tide station, datum not stated. The runs use 0.6 m and 1.36 m.
 - Flood simulator: are the 1.44 m (FL0002) and 1.36 m (FL0003) sensor peaks real or sensor
   saturation? Not checked.
-- Flood simulator: the rain archive is third-party (CWA CODIS via GitHub). Is each value the
-  hour that ends at the time stamp? Not verified against the official download.
 - Flood simulator: the Love River channel depth below the LiDAR water surface is not in the DTM.
   `condition_bed(depth=...)` can lower it, but no survey value is known.
 - Flood simulator: how long can a planner wait for one result? This decides how much speed-up is necessary.

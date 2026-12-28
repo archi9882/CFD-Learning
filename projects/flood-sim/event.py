@@ -20,17 +20,19 @@ Model of the city (each item is a simplification that changes the result):
     - Other box edges: "outflow" (swe2d): water that reaches them leaves the box; none enters.
 
 Inputs for Gaemi (events/kaemi/, collected by the data thread; see DATA_SOURCES.md):
-    cwa_codis_hourly_github_raingel.csv   14 CWA gauges, hourly rain [mm] in the hour that ends
-                                          at time_utc (assumed, not verified). Spread over the
-                                          grid by inverse distance squared.
-    flood_depth_kiang_box.csv             Civil IoT flood sensors, depth above road [cm], ~10 min.
+    cwa_rain10min_colife_official.csv     official: 14 CWA gauges, rain [mm] in the 10 min that end
+                                          at time_utc. Spread by inverse distance squared.
+    flood_depth_colife_official_box.csv   official: Civil IoT flood sensors, depth above road [cm].
+    cwa_codis_hourly_github_raingel.csv   cross-check: the same gauges, hourly (third-party copy).
+    flood_depth_kiang_box.csv             cross-check: sensor snapshots (third-party copy).
     Tide and Love River level: not available. A constant sea level is assumed.
 
 Usage (from projects/flood-sim/):
     python event.py synthetic [hours]     # pipeline and runtime test with a made-up storm
-    python event.py gaemi [hours] [tide_m] [sewer_mm_h]
+    python event.py gaemi [hours] [tide_m] [sewer_mm_h] [10min|hourly]
                                           # Typhoon Gaemi from t0 = 2024-07-24 12:00 UTC
-                                          # defaults: 30 h, tide 0.6 m (assumed), no sewer
+                                          # defaults: 30 h, tide 0.6 m (assumed), no sewer,
+                                          # official 10 min rain
     python event.py plot <tag>            # redraw a Gaemi figure from results/
     python event.py score <tag> ...       # compare a saved run with the sensors again
     python event.py table <tag> ...       # metrics table (Markdown) for the README
@@ -198,17 +200,18 @@ def read_series(path, t0):
     return t, cols
 
 
-def rain_field(t_end_s, depth_mm, stations=None, power=2.0):
-    """Rain rate function rain(t) [m/s] from hourly depths.
+def rain_field(t_end_s, depth_mm, stations=None, power=2.0, period=3600.0):
+    """Rain rate function rain(t) [m/s] from gauge depths per interval.
 
-    t_end_s: end time of each hour [s]; depth_mm: {station: depth in that hour [mm]}.
-    The rate is constant in each hour (an hourly gauge gives no finer detail).
+    t_end_s: end time of each interval [s]; depth_mm: {station: depth in that interval [mm]}.
+    period: interval length [s] (3600 for hourly gauges, 600 for 10 min values).
+    The rate is constant in each interval (the gauge gives no finer detail).
     stations: {name: (x, y)}. With more than one station: inverse distance weights.
     A missing value (NaN) is left out of that hour's weights; an hour with no value gets 0.
     """
     names = list(depth_mm)
     D = np.array([depth_mm[k] for k in names])                    # (stations, hours)
-    rate = D / 1000.0 / 3600.0
+    rate = D / 1000.0 / period
     if len(names) == 1:
         W = np.ones((1, 1, 1))
     else:
@@ -221,7 +224,7 @@ def rain_field(t_end_s, depth_mm, stations=None, power=2.0):
 
     def rain(t):
         k = int(np.searchsorted(t_end_s, t, side="right"))
-        if k >= len(t_end_s) or t < t_end_s[0] - 3600.0:
+        if k >= len(t_end_s) or t < t_end_s[0] - period:
             return 0.0
         if k not in cache:
             ok = ~np.isnan(rate[:, k])
@@ -355,10 +358,36 @@ def gaemi_rain(t0=GAEMI_T0):
     return t_end[keep], {k: v[keep] for k, v in dep.items()}, st
 
 
-def gaemi_sensors(t0=GAEMI_T0):
+def gaemi_rain10(t0=GAEMI_T0):
+    """Official 10 min gauge rain (CWA via Civil IoT history): t_end, {station: mm}, {station: (x, y)}.
+
+    past10min_mm at time_utc = rain in the 10 min that end there (the hourly check against the
+    CODIS archive confirms this convention; see DATA_SOURCES.md). A missing record is NaN.
+    """
+    from pyproj import Transformer
+    tr = Transformer.from_crs(4326, 3826, always_xy=True)
+    rows = list(csv.DictReader(open(f"{GAEMI_DIR}/cwa_rain10min_colife_official.csv", encoding="utf-8")))
+    times = sorted({r["time_utc"] for r in rows})
+    index = {t: k for k, t in enumerate(times)}
+    t_end = np.array([(_utc(t) - t0).total_seconds() for t in times])
+    st, dep = {}, {}
+    for r in rows:
+        k = r["station_id"]
+        if k not in st:
+            st[k] = tr.transform(float(r["lon"]), float(r["lat"]))
+            dep[k] = np.full(len(times), np.nan)
+        dep[k][index[r["time_utc"]]] = float(r["past10min_mm"]) if r["past10min_mm"] != "" else np.nan
+    keep = t_end > 0
+    return t_end[keep], {k: v[keep] for k, v in dep.items()}, st
+
+
+SENSOR_FILES = {"official": "flood_depth_colife_official_box.csv", "kiang": "flood_depth_kiang_box.csv"}
+
+
+def gaemi_sensors(t0=GAEMI_T0, source="official"):
     """Flood sensor series inside the box: list of {name, label, x, y, t [s], depth [m]}."""
     out = {}
-    for r in csv.DictReader(open(f"{GAEMI_DIR}/flood_depth_kiang_box.csv", encoding="utf-8")):
+    for r in csv.DictReader(open(f"{GAEMI_DIR}/{SENSOR_FILES[source]}", encoding="utf-8")):
         if r["in_box"] != "1":
             continue
         s = out.setdefault(r["station_code"], {"name": r["station_code"], "label": r["station_name"],
@@ -372,11 +401,11 @@ def gaemi_sensors(t0=GAEMI_T0):
     return list(out.values())
 
 
-def res_rain_mm(rain, t_end, hours):
-    """Box-mean rain depth [mm] over the hours of the run (rate is constant in each hour)."""
+def res_rain_mm(rain, t_end, hours, period=3600.0):
+    """Box-mean rain depth [mm] over the run (rate is constant in each interval)."""
     tot = 0.0
-    for t in t_end[t_end <= hours * 3600.0 + 1e-6]:
-        tot += float(np.mean(rain(t - 1.0))) * 3600.0 * 1000.0
+    for t in t_end[(t_end > 0) & (t_end <= hours * 3600.0 + 1e-6)]:
+        tot += float(np.mean(rain(t - 1.0))) * period * 1000.0
     return tot
 
 
@@ -438,16 +467,21 @@ def score(tag, sens=None, write=True):
     return res
 
 
-def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None):
+def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="10min"):
     """Typhoon Gaemi on the Kaohsiung box. t0 = 2024-07-24 12:00 UTC.
+
+    rain_data: "10min" (official Civil IoT history files, the default) or "hourly"
+    (third-party CODIS archive; the first runs of 2026-12-24 used it).
 
     The tide and the Love River level are not available (see events/kaemi/DATA_SOURCES.md).
     tide_m is a constant sea level [m TWVD2001] at the river mouth: an assumption.
     """
-    tag = tag or f"gaemi_tide{tide_m:g}_sewer{sewer_mm_h:g}"
+    hourly = rain_data == "hourly"
+    tag = tag or f"gaemi_tide{tide_m:g}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
     z = catchment.read_moi()
-    t_end, dep, st = gaemi_rain()
-    rain = rain_field(t_end, dep, st)
+    t_end, dep, st = gaemi_rain() if hourly else gaemi_rain10()
+    period = 3600.0 if hourly else 600.0
+    rain = rain_field(t_end, dep, st, period=period)
     sens = gaemi_sensors()
     # Probe the 3 x 3 cells around each sensor.
     pj, pi, owner = [], [], []
@@ -465,7 +499,8 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None):
     res = summary(out, info, {
         "case": tag, "t0_utc": GAEMI_T0.isoformat(), "hours": hours, "tide_m_twvd2001_assumed": tide_m,
         "sewer_mm_h": sewer_mm_h, "manning_n": n,
-        "rain_box_mean_mm": res_rain_mm(rain, t_end, hours),
+        "rain_data": rain_data, "sensor_data": "official",
+        "rain_box_mean_mm": res_rain_mm(rain, t_end, hours, period),
         "rain_stations": list(dep), "sensors_in_box": len(sens)})
     os.makedirs("results", exist_ok=True)
     np.savez_compressed(f"results/event_{tag}.npz", h_max=out["h_max"], t_arrival=out["t_arrival"],
@@ -546,9 +581,9 @@ if __name__ == "__main__":
     if sys.argv[1] == "synthetic":
         synthetic(float(sys.argv[2]) if len(sys.argv) > 2 else 6.0)
     elif sys.argv[1] == "gaemi":
-        # python event.py gaemi [hours] [tide_m] [sewer_mm_h]
-        a = [float(x) for x in sys.argv[2:]]
-        gaemi(*a)
+        # python event.py gaemi [hours] [tide_m] [sewer_mm_h] [10min|hourly]
+        a = [float(x) for x in sys.argv[2:5]]
+        gaemi(*a, rain_data=sys.argv[5] if len(sys.argv) > 5 else "10min")
     elif sys.argv[1] == "plot":
         replot(sys.argv[2])
     elif sys.argv[1] == "score":
