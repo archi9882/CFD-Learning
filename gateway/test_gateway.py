@@ -1,0 +1,50 @@
+"""Tests for the gateway scripts. Run: pytest -q gateway/
+
+A gate that cannot fail protects nothing. Each test feeds a known good case and a
+known bad case to a gate and checks that the gate tells them apart.
+"""
+import json
+
+import pytest
+
+import check_hygiene
+import check_numbers
+
+
+@pytest.fixture
+def readme(tmp_path):
+    (tmp_path / "r.json").write_text(json.dumps(
+        {"a": 0.09351, "loss": 0.003245, "psi": -0.1033247,
+         "runs": [{"tag": "x", "v": 15.2}, {"tag": "y", "v": 34.49}]}))
+    return str(tmp_path / "README.md")
+
+
+@pytest.mark.parametrize("key, shown", [
+    ("a", "9.4%"), ("a", "0.094"), ("loss", "3.2e-3"), ("psi", "−0.10332"),
+    ("psi", "-0.1033"), ("runs[tag=y].v", "34"), ("runs[0].v", "15"),
+])
+def test_marker_passes(readme, key, shown):
+    assert check_numbers.check_marker(readme, "r.json", key, shown) is None
+
+
+@pytest.mark.parametrize("key, shown", [
+    ("a", "9.3%"), ("loss", "3.3e-3"), ("psi", "0.10332"), ("runs[tag=y].v", "35"),
+    ("missing", "1"), ("runs[tag=z].v", "1"), ("a", "n/a"),
+])
+def test_marker_fails(readme, key, shown):
+    assert check_numbers.check_marker(readme, "r.json", key, shown) is not None
+
+
+def test_unmarked_numbers_are_found(tmp_path):
+    p = tmp_path / "README.md"
+    p.write_text("marked <!--m:r.json:a-->9.4%\nunmarked 17.0% and 2.1e-3\nplain 129 grid\n")
+    hits = check_hygiene.unmarked_numbers(str(p))
+    assert [n for n, _ in hits] == [2]
+
+
+def test_docstring_rule(tmp_path):
+    good, bad = tmp_path / "good.py", tmp_path / "bad.py"
+    good.write_text('#!/usr/bin/env python\n"""Doc."""\nx = 1\n')
+    bad.write_text("import os\n")
+    assert check_hygiene.has_docstring(str(good))
+    assert not check_hygiene.has_docstring(str(bad))

@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-23
+Last update: 2026-12-28
 
 ## Current progress
 
@@ -43,6 +43,13 @@ Last update: 2026-12-23
 - Progress tracker for the flood simulator: https://claude.ai/artifact/XBK25B4gYywHe4hMNStZrH
   It shows the six blueprint steps. Update its JSON data block when a step or item changes.
 
+- Merge gateway, part 1 (A, B, C) is on branch `claude/project-thread-n3ny8f`. See `docs/gateway.md`.
+  - Agents merge their own PRs. GitHub Actions runs the checks. Archi owns the gateway.
+  - Gate C found an error in `projects/pinn-cavity/README.md`: the Re=1000 final loss was 3.3e-3.
+    `metrics.json` gives 3.245e-3, which rounds to 3.2e-3. The README now says 3.2e-3.
+  - New fast test `projects/pinn-cavity/test_fd.py` (about 15 s): FD 33 and 65 against `metrics.json` and Ghia.
+  - The flood-sim README has no gate C markers yet. Add them after PR 8 merges, to avoid a conflict.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -52,6 +59,10 @@ Last update: 2026-12-23
 5. Flood simulator: optional, run EA Test 2 at 5 m to confirm the point 5 grid trend.
 6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
 7. Later: set up Docker for OpenFOAM and SU2 work.
+
+8. Gateway: Archi sets the ruleset on `main` (steps in `docs/gateway.md`).
+9. Gateway PR 2: CODEOWNERS and the "tests only grow" check. PR 3: nightly run and `gate-nightly-clear`.
+10. Add gate C markers to the flood-sim README.
 
 ## Open questions
 
@@ -70,6 +81,10 @@ Last update: 2026-12-23
   7.8e-4 m at wet/dry fronts in Test 6A. Probably not important for planners.
 
 ## Key decisions
+
+- 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.
+- 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
+- 2026-12-28, Archi: a failed nightly run opens an issue and stops agent merges until it is fixed.
 
 - This repository holds code, results and portfolio text only.
   Short learning notes go in `notes/`. Long lessons stay in the claude.ai project.
