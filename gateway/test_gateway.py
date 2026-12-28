@@ -63,3 +63,22 @@ def test_protected_files_read_from_codeowners(tmp_path):
     p = tmp_path / "CODEOWNERS"
     p.write_text("# comment\n/gateway/  @x\n/projects/a/test_a.py  @x\nconftest.py @x\n")
     assert run_tests.protected_files(str(p)) == {"projects/a/test_a.py"}
+
+
+@pytest.mark.parametrize("entry, ok", [
+    ({"op": "le", "key": "m", "limit": 1e-12}, True),
+    ({"op": "le", "key": "big", "limit": 1e-12}, False),
+    ({"op": "all_le", "key": "ms", "limit": 1e-12}, True),
+    ({"op": "all_between", "key": "orders", "lo": 0.7, "hi": 1.3}, False),
+    ({"op": "between", "key": "level", "range_key": "ref"}, True),
+    ({"op": "between", "key": "level", "lo": 175.2, "hi": 176}, False),
+    ({"op": "rel", "key": "level", "expect": 174.8, "tol": 1e-6}, True),
+    ({"op": "rel", "key": "level", "expect": 174.9, "tol": 1e-6}, False),
+])
+def test_golden_ops(tmp_path, entry, ok):
+    import check_golden
+    (tmp_path / "r.json").write_text(json.dumps(
+        {"m": 3e-16, "big": 1e-9, "ms": [0.0, -2e-19], "orders": [0.96, 0.41],
+         "level": 174.8, "ref": [174.6, 175.1]}))
+    entry = {"file": "r.json", **entry}
+    assert check_golden.check_entry(str(tmp_path), entry, {})[0] is ok
