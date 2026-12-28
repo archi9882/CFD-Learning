@@ -9,8 +9,8 @@ Full design: claude.ai doc "Agent 自動合併 gateway 規格" (2026-12-28).
 
 | Job | What it checks | Script |
 |---|---|---|
-| `gate-a-hygiene` | Lint (syntax errors, undefined names). No `.npz`/`.npy`/`.h5`/`.ckpt` files and no file over 5 MB. Each changed `.py` file starts with a docstring. `HANDOFF.md` changes. At most 800 changed text lines. | `gateway/check_hygiene.py` |
-| `gate-b-physics` | `pytest` in each project that has `test_*.py`: flood-sim conservation and verification tests, pinn-cavity FD solver against `metrics.json` and Ghia 1982. | `projects/*/test_*.py` |
+| `gate-a-hygiene` | Lint (syntax errors, undefined names). No `.npz`/`.npy`/`.h5`/`.ckpt` files and no file over 5 MB. Each changed `.py` file starts with a docstring. `HANDOFF.md` changes. At most 800 changed text lines. No existing test function disappears. | `gateway/check_hygiene.py`, `gateway/check_tests.py` |
+| `gate-b-physics` | `pytest` for each `test_*.py` file in its own process, protected files first: flood-sim conservation and verification tests, pinn-cavity FD solver against `metrics.json` and Ghia 1982. | `gateway/run_tests.py` |
 | `gate-c-numbers` | Each marked README number agrees with its results JSON. A change to `results/*.json` also changes the README. | `gateway/check_numbers.py` |
 
 Gate A also prints warnings for README numbers that have no marker. Warnings do not block.
@@ -57,9 +57,39 @@ An agent cannot do this step: the Claude GitHub App has no administration permis
 The jobs appear in the status check list only after they ran once. Merge this pull request first, or
 let its checks run, then add them.
 
+## Protected files (CODEOWNERS)
+
+`.github/CODEOWNERS` lists the files that an agent must not change alone: `.github/`, `gateway/`,
+`CLAUDE.md`, pytest configuration files and each existing test file by name.
+A pull request that changes one of them waits for Archi's review. Other pull requests do not.
+
+Decision (Archi, 2026-12-28): agents may add test files without review. A new test file is not
+in CODEOWNERS, so it does not need review. Two rules keep this safe:
+
+- `check_tests.py` fails if a test function on `main` disappears (deleted, renamed, or its file deleted).
+- `run_tests.py` runs each test file in its own process, protected files first. A new test
+  cannot monkeypatch the code that a protected test checks.
+
+Risk that stays: a new test can be weak (it almost never fails). It does not make the gate
+looser, but it does not make it stronger. Archi reviews new test files from time to time and
+adds them to CODEOWNERS.
+
+### Ruleset change for CODEOWNERS (Archi, once, after this file is on main)
+
+Settings > Rules > Rulesets > `main gateway` > Require a pull request before merging >
+turn on **Require review from Code Owners**. Save.
+
+### How Archi changes a protected file
+
+Agents open pull requests with Archi's account, so Archi is the author and GitHub does not let
+an author approve. To merge a pull request that changes a protected file:
+
+1. Read the diff.
+2. Set the ruleset `main gateway` to Disabled.
+3. Merge the pull request (the gates A, B and C must still be green; check by eye).
+4. Set the ruleset back to Active at once.
+
 ## Planned next steps
 
-- PR 2: CODEOWNERS for `.github/`, `gateway/`, `CLAUDE.md`, tests and golden values, and a check that
-  no existing test function disappears.
 - PR 3: nightly full run, golden values, and `gate-nightly-clear`. That job fails while an issue with
   the label `nightly-failure` is open.

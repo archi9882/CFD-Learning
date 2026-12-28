@@ -48,3 +48,18 @@ def test_docstring_rule(tmp_path):
     bad.write_text("import os\n")
     assert check_hygiene.has_docstring(str(good))
     assert not check_hygiene.has_docstring(str(bad))
+
+
+def test_test_names_finds_functions_and_methods():
+    import check_tests
+    src = ("def test_a():\n    pass\n"
+           "def helper():\n    pass\n"
+           "class TestB:\n    def test_c(self):\n        pass\n    def setup(self):\n        pass\n")
+    assert check_tests.test_names(src) == {"test_a", "TestB.test_c"}
+
+
+def test_protected_files_read_from_codeowners(tmp_path):
+    import run_tests
+    p = tmp_path / "CODEOWNERS"
+    p.write_text("# comment\n/gateway/  @x\n/projects/a/test_a.py  @x\nconftest.py @x\n")
+    assert run_tests.protected_files(str(p)) == {"projects/a/test_a.py"}

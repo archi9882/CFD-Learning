@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-28
+Last update: 2026-12-28 (gateway PR 2)
 
 ## Current progress
 
@@ -43,7 +43,10 @@ Last update: 2026-12-28
 - Progress tracker for the flood simulator: https://claude.ai/artifact/XBK25B4gYywHe4hMNStZrH
   It shows the six blueprint steps. Update its JSON data block when a step or item changes.
 
-- Merge gateway, part 1 (A, B, C) is on branch `claude/project-thread-n3ny8f`. See `docs/gateway.md`.
+- Merge gateway, part 1 (A, B, C) is merged (PR 9). The ruleset `main gateway` is active.
+  A test PR (PR 11) with a wrong README number was refused by GitHub (HTTP 405).
+- Merge gateway, part 2: CODEOWNERS, `gateway/check_tests.py` (tests only grow) and
+  `gateway/run_tests.py` (one process per test file, protected files first). See `docs/gateway.md`.
   - Agents merge their own PRs. GitHub Actions runs the checks. Archi owns the gateway.
   - Gate C found an error in `projects/pinn-cavity/README.md`: the Re=1000 final loss was 3.3e-3.
     `metrics.json` gives 3.245e-3, which rounds to 3.2e-3. The README now says 3.2e-3.
@@ -64,8 +67,8 @@ Last update: 2026-12-28
 6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
-8. Gateway: Archi sets the ruleset on `main` (steps in `docs/gateway.md`).
-9. Gateway PR 2: CODEOWNERS and the "tests only grow" check. PR 3: nightly run and `gate-nightly-clear`.
+8. Gateway: Archi turns on "Require review from Code Owners" in the ruleset after PR 2 merges.
+9. Gateway PR 3: nightly run, golden values and `gate-nightly-clear`.
 10. Add gate C markers to the flood-sim README.
 
 ## Open questions
@@ -89,6 +92,7 @@ Last update: 2026-12-28
 - 2026-12-28, Archi: the flood simulator is the main focus. The repository code for other projects stays.
 - 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.
 - 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
+- 2026-12-28, Archi: new test files need no review. CODEOWNERS lists each existing test file by name.
 - 2026-12-28, Archi: a failed nightly run opens an issue and stops agent merges until it is fixed.
 
 - This repository holds code, results and portfolio text only.
