@@ -28,6 +28,8 @@ jobs:
         run: pytest -q gateway/
       - name: Hygiene rules
         run: python gateway/check_hygiene.py origin/${{ github.base_ref || 'main' }}
+      - name: Tests only grow
+        run: python gateway/check_tests.py origin/${{ github.base_ref || 'main' }}
 
   gate-b-physics:
     runs-on: ubuntu-latest
@@ -39,15 +41,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install numpy scipy matplotlib numba pytest
-      - name: Fast tests of each project
-        run: |
-          for d in projects/*/; do
-            if ls "$d"test_*.py >/dev/null 2>&1; then
-              echo "::group::$d"
-              (cd "$d" && MPLBACKEND=Agg pytest -q) || exit 1
-              echo "::endgroup::"
-            fi
-          done
+      - name: Fast tests, one process per file, protected files first
+        run: python gateway/run_tests.py
 
   gate-c-numbers:
     runs-on: ubuntu-latest
