@@ -13,6 +13,15 @@ Each project must show three things:
 Long learning notes and lessons stay in the claude.ai project "FLUID MECHANICS".
 This repository holds code, results, portfolio text and short notes in `notes/`.
 
+## Solid rules (Archi, 2026-12-28)
+
+These rules apply to every task.
+
+1. If Claude can do a task with a script, Claude writes and runs the script.
+   Do not do the task by hand, one step at a time.
+2. Write only tests that are relevant and necessary. Each test must check a
+   requirement of the change. Do not add tests only to increase their number.
+
 ## Handoff
 
 - Read `HANDOFF.md` before you start work.
@@ -86,4 +95,5 @@ Do not start the full `run_all.sh` without asking Archi. It is long.
 ## Git
 
 - Work on a branch. Do not push to `main` directly.
+- Do not merge pull requests. Archi reviews and merges every pull request.
 - Write short commit messages in the imperative mood. Example: "Add seed study to pinn-cavity".
