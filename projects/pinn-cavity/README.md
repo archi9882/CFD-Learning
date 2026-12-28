@@ -19,11 +19,11 @@ Ghia 1982 基準資料 ──驗證──▶ 有限差分求解器（我們自�
 
 | 網格 | ψ_min |
 |---|---|
-| 33×33 | −0.10038 |
-| 65×65 | −0.10272 |
-| 129×129 | −0.10332 |
-| Richardson 外插 | **−0.10353**（觀察到的收斂階數 p = 1.96 ≈ 理論值 2 ✔） |
-| Ghia 1982 | −0.10342 |
+| 33×33 | <!--m:results/metrics.json:fd_convergence.psi_min.33-->−0.10038 |
+| 65×65 | <!--m:results/metrics.json:fd_convergence.psi_min.65-->−0.10272 |
+| 129×129 | <!--m:results/metrics.json:fd_convergence.psi_min.129-->−0.10332 |
+| Richardson 外插 | **<!--m:results/metrics.json:fd_convergence.richardson_psi_min-->−0.10353**（觀察到的收斂階數 p = <!--m:results/metrics.json:fd_convergence.observed_order-->1.96 ≈ 理論值 2 ✔） |
+| Ghia 1982 | <!--m:results/metrics.json:fd_convergence.ghia_psi_min-->−0.10342 |
 
 - 129×129 網格的中心線速度和 Ghia 的差距小於 0.01，也就是不到上蓋速度的 1%（見 `figures/1_fd_validation.png`）。
 - Re=1000 的參考解用 257×257 網格計算，渦流強度與位置和 Ghia 的 Re=1000 結果一致：u_min 約 −0.38，出現在 y≈0.17 附近。
@@ -35,16 +35,16 @@ Ghia 1982 基準資料 ──驗證──▶ 有限差分求解器（我們自�
 ## 結果
 | 實驗 | 相對 L2 誤差（對參考解） | 平均動量殘差 | 最終 loss | CPU 時間 |
 |---|---|---|---|---|
-| Re=100，邊界權重 1（L-BFGS 5000 步） | **9.4%** | 6.8e-3 | 4.7e-4 | 34 分 |
-| Re=100，邊界權重 1（L-BFGS 1500 步，對照組） | 17.0% | 1.0e-2 | 2.1e-3 | 13 分 |
-| Re=100，邊界權重 10（L-BFGS 1500 步） | 16.7% | 2.1e-2 | 2.5e-3 | 16 分 |
-| Re=1000，邊界權重 1（L-BFGS 1500 步） | **89%** | 7.9e-3 | 3.3e-3 | 15 分 |
+| Re=100，邊界權重 1（L-BFGS 5000 步） | **<!--m:results/metrics.json:pinn[tag=re100_w1].rel_L2-->9.4%** | <!--m:results/metrics.json:pinn[tag=re100_w1].mean_momentum_res-->6.8e-3 | <!--m:results/metrics.json:pinn[tag=re100_w1].final_loss-->4.7e-4 | <!--m:results/metrics.json:pinn[tag=re100_w1].wall_min-->34 分 |
+| Re=100，邊界權重 1（L-BFGS 1500 步，對照組） | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].rel_L2-->17.0% | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].mean_momentum_res-->1.0e-2 | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].final_loss-->2.1e-3 | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].wall_min-->13 分 |
+| Re=100，邊界權重 10（L-BFGS 1500 步） | <!--m:results/metrics.json:pinn[tag=re100_w10].rel_L2-->16.7% | <!--m:results/metrics.json:pinn[tag=re100_w10].mean_momentum_res-->2.1e-2 | <!--m:results/metrics.json:pinn[tag=re100_w10].final_loss-->2.5e-3 | <!--m:results/metrics.json:pinn[tag=re100_w10].wall_min-->16 分 |
+| Re=1000，邊界權重 1（L-BFGS 1500 步） | **<!--m:results/metrics.json:pinn[tag=re1000_w1].rel_L2-->89%** | <!--m:results/metrics.json:pinn[tag=re1000_w1].mean_momentum_res-->7.9e-3 | <!--m:results/metrics.json:pinn[tag=re1000_w1].final_loss-->3.2e-3 | <!--m:results/metrics.json:pinn[tag=re1000_w1].wall_min-->15 分 |
 
 ### 觀察（等你來解釋原因）
 1. **Re=100：形狀對了，強度錯了。** PINN 的中心線剖面形狀正確，但 v 的峰值被低估約 15%，等於整個主渦偏弱。最大誤差集中在上蓋的兩個角落。
 2. **Re=1000：幾乎完全失敗。** PINN 給出一個近乎靜止的流場，只在上蓋附近有一層薄薄的剪切層，主渦根本沒有出現。
-3. **殘差騙了你。** Re=1000 的平均動量殘差（7.9e-3）和 Re=100（6.8e-3）幾乎一樣，但誤差相差將近 10 倍。**只看殘差的話，你分不出這兩個解誰好誰壞。**
-4. **「邊界權重調高反而更差」是假象。** 初看之下，權重 10（16.7%）比權重 1（9.4%）差。但這兩組的 L-BFGS 步數不同，是被這個干擾因素騙了。在相同步數下，權重 1 的誤差是 17.0%，和權重 10 幾乎一樣。真正影響結果的是**訓練預算**：L-BFGS 從 1500 步加到 5000 步，誤差就從 17% 降到 9.4%，表示誤差還沒收斂。另外，每個設定只跑了一個隨機種子，差距在幾個百分點以內的比較都不能當作結論。
+3. **殘差騙了你。** Re=1000 的平均動量殘差（<!--m:results/metrics.json:pinn[tag=re1000_w1].mean_momentum_res-->7.9e-3）和 Re=100（<!--m:results/metrics.json:pinn[tag=re100_w1].mean_momentum_res-->6.8e-3）幾乎一樣，但誤差相差將近 10 倍。**只看殘差的話，你分不出這兩個解誰好誰壞。**
+4. **「邊界權重調高反而更差」是假象。** 初看之下，權重 10（<!--m:results/metrics.json:pinn[tag=re100_w10].rel_L2-->16.7%）比權重 1（<!--m:results/metrics.json:pinn[tag=re100_w1].rel_L2-->9.4%）差。但這兩組的 L-BFGS 步數不同，是被這個干擾因素騙了。在相同步數下，權重 1 的誤差是 <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].rel_L2-->17.0%，和權重 10 幾乎一樣。真正影響結果的是**訓練預算**：L-BFGS 從 1500 步加到 5000 步，誤差就從 <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].rel_L2-->17% 降到 <!--m:results/metrics.json:pinn[tag=re100_w1].rel_L2-->9.4%，表示誤差還沒收斂。另外，每個設定只跑了一個隨機種子，差距在幾個百分點以內的比較都不能當作結論。
 
 ## 檔案
 - `ghia.py`：Ghia 1982 的 Re=100 中心線資料
