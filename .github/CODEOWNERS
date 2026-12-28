@@ -21,3 +21,6 @@ tox.ini                            @archi9882
 # Protected tests (add new test files here after review)
 /projects/flood-sim/test_core.py   @archi9882
 /projects/pinn-cavity/test_fd.py   @archi9882
+
+# Golden values and their tolerances (full run)
+/projects/*/golden/                @archi9882

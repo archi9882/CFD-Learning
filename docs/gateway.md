@@ -11,6 +11,7 @@ Full design: claude.ai doc "Agent 自動合併 gateway 規格" (2026-12-28).
 |---|---|---|
 | `gate-a-hygiene` | Lint (syntax errors, undefined names). No `.npz`/`.npy`/`.h5`/`.ckpt` files and no file over 5 MB. Each changed `.py` file starts with a docstring. `HANDOFF.md` changes. At most 800 changed text lines. No existing test function disappears. | `gateway/check_hygiene.py`, `gateway/check_tests.py` |
 | `gate-b-physics` | `pytest` for each `test_*.py` file in its own process, protected files first: flood-sim conservation and verification tests, pinn-cavity FD solver against `metrics.json` and Ghia 1982. | `gateway/run_tests.py` |
+| `gate-full-run-clear` | No open `full-run-failure` issue, or this PR is a `full-run-fix` PR that changes only `projects/` and `HANDOFF.md`. | `.github/workflows/gateway.yml` |
 | `gate-c-numbers` | Each marked README number agrees with its results JSON. A change to `results/*.json` also changes the README. | `gateway/check_numbers.py` |
 
 Gate A also prints warnings for README numbers that have no marker. Warnings do not block.
@@ -89,7 +90,48 @@ an author approve. To merge a pull request that changes a protected file:
 3. Merge the pull request (the gates A, B and C must still be green; check by eye).
 4. Set the ruleset back to Active at once.
 
-## Planned next steps
+## Full run and golden values (gate D)
 
-- PR 3: nightly full run, golden values, and `gate-nightly-clear`. That job fails while an issue with
-  the label `nightly-failure` is open.
+`.github/workflows/full-run.yml` runs `projects/flood-sim/run_all.sh` (about 1.5 hours) and then
+`gateway/check_golden.py`. It runs:
+
+- after a merge to `main` that changes project code, `run_all.sh`, golden values or `requirements.txt`;
+- every Monday 02:00 Taipei time, to catch drift of the unpinned packages;
+- on a pull request that changes the full-run machinery itself (it does not block that PR);
+- by hand (Actions > full-run > Run workflow).
+
+Why: gate B runs small cases only. The README numbers come from the long scripts, and no pull
+request runs those. Gate C checks README against JSON, but both can go stale together.
+
+pinn-cavity is not in the full run. Gate B already checks its FD solver. The PINN runs have
+one seed each, so no tolerance for them can be set yet.
+
+### Golden entries have three classes
+
+| Class | Where the answer comes from | Where the tolerance comes from | Detects |
+|---|---|---|---|
+| invariant | A conservation law (mass, lake at rest) | Round-off, about 1e-16 per step | Error |
+| benchmark | Analytic solution or published data (Ritter, Stoker, EA Test 5) | The uncertainty of that answer | Error |
+| regression | The last trusted run | Numerical noise only (backend, CPU) | Change, not error |
+
+A regression snapshot can lock in a wrong answer. Its job is to make every change visible and
+explained. The regression tolerance 1e-6 (relative) is provisional: set it from the noise floor
+that the first runner run shows. Each entry carries a `why` text.
+
+Found while writing the golden file: a guessed benchmark rule "Ritter order 2 has observed
+order 0.7 to 1.3" failed on the committed results (0.41 on the finest grids). The README already
+reports this drop. The rule now says only what the benchmark supports: the error falls with
+refinement (every observed order > 0).
+
+### When the full run fails
+
+1. The workflow opens an issue with the label `full-run-failure` (or comments on the open one).
+   The issue has a table of the failed entries and a link to the run.
+2. While that issue is open, the gateway job `gate-full-run-clear` fails on every pull request.
+3. A fix PR gets the label `full-run-fix`. It may change files under `projects/` and
+   `HANDOFF.md` only. Gates A, B and C still apply.
+4. After the fix merges, the full run starts again. When it passes, it closes the issue.
+
+### Ruleset change for gate D (Archi, once)
+
+Add `gate-full-run-clear` to the required status checks of the ruleset `main gateway`.
