@@ -17,8 +17,8 @@ This repository holds code, results, portfolio text and short notes in `notes/`.
 
 These rules apply to every task.
 
-1. If a script can do a step, use a script. Do not do the step by hand.
-   This applies to steps for agents and to steps that you give to Archi.
+1. If Claude can do a task with a script, Claude writes and runs the script.
+   Do not do the task by hand, one step at a time.
 2. Write only tests that are relevant and necessary. Each test must check a
    requirement of the change. Do not add tests only to increase their number.
 

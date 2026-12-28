@@ -134,7 +134,7 @@ Last update: 2026-12-28 (gateway PR 3)
 - 2026-12-28, Archi: a failed full run opens an issue and stops agent merges until it is fixed.
 - 2026-12-28, Archi: the full run starts after a code change on main and once a week, not every night.
 - 2026-12-28, Archi: golden entries are classed as invariant, benchmark or regression. Each has a reason.
-- 2026-12-28, Archi: two solid rules are in `CLAUDE.md`. Use a script when a script can do a step. Write only relevant and necessary tests.
+- 2026-12-28, Archi: two solid rules are in `CLAUDE.md`. If Claude can do a task with a script, Claude uses a script. Write only relevant and necessary tests.
 
 - This repository holds code, results and portfolio text only.
   Short learning notes go in `notes/`. Long lessons stay in the claude.ai project.
