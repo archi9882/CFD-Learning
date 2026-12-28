@@ -11,6 +11,9 @@ Model of the city (each item is a simplification that changes the result):
     - Sewers and pumps: not modelled as pipes. Option: a uniform loss rate I [mm/h] that removes
       at most I from each wet cell ("sewer capacity as a sink"). I = 0 means no sewers at all.
       The water that the sink removes never comes back (no surcharge, no outfall to the river).
+      design_rate() gives an independent I from the design rule (rational method Q = C i A):
+      the pipes carry C * i(t_c, T), with i from the Kaohsiung Horner formula
+      i = A / (t + B)^c [mm/h, t in min] (NLMA storm sewer design guide 2020, table 3-4).
     - Love River: the LiDAR sees the water surface, not the river bed. So the channel has no
       depth below the survey water level, and bridge decks cut the channel into closed ponds.
       condition_bed() finds the channel, opens the bridge cells (carve) and can lower the
@@ -25,11 +28,13 @@ Inputs for Gaemi (events/kaemi/, collected by the data thread; see DATA_SOURCES.
     flood_depth_colife_official_box.csv   official: Civil IoT flood sensors, depth above road [cm].
     cwa_codis_hourly_github_raingel.csv   cross-check: the same gauges, hourly (third-party copy).
     flood_depth_kiang_box.csv             cross-check: sensor snapshots (third-party copy).
-    Tide and Love River level: not available. A constant sea level is assumed.
+    Tide and Love River level: not available. A constant sea level is assumed. A tide CSV
+    (columns time, level_m in m TWVD2001) can replace the constant (gaemi tide argument).
 
 Usage (from projects/flood-sim/):
     python event.py synthetic [hours]     # pipeline and runtime test with a made-up storm
-    python event.py gaemi [hours] [tide_m] [sewer_mm_h] [10min|hourly]
+    python event.py design                # Kaohsiung design rain table and sewer sink rates
+    python event.py gaemi [hours] [tide_m|tide.csv] [sewer_mm_h] [10min|hourly]
                                           # Typhoon Gaemi from t0 = 2024-07-24 12:00 UTC
                                           # defaults: 30 h, tide 0.6 m (assumed), no sewer,
                                           # official 10 min rain
@@ -52,6 +57,29 @@ import swe2d
 
 DX = catchment.DX
 X0, Y0 = catchment.BOXES["kaohsiung"]
+
+
+# Kaohsiung weather station, Horner fits (A, B, c) of the Water Resources Agency.
+# Source: NLMA, storm sewer design guide (2020-09), table 3-4. Data years (ROC): 2 and 5 yr
+# 37-39 and 49-104; 3 yr 49-89 (the guide has no longer fit for 3 yr).
+KAOHSIUNG_HORNER = {2: (781.267, 12.938, 0.607), 3: (869.887, 15.274, 0.639),
+                    5: (1445.556, 32.397, 0.635)}
+
+
+def design_intensity(t_min, T=5):
+    """Design rain intensity [mm/h] for duration t_min [min] and return period T [yr]."""
+    a, b, c = KAOHSIUNG_HORNER[T]
+    return a / (np.asarray(t_min, dtype=float) + b) ** c
+
+
+def design_rate(T=5, tc_min=60.0, runoff_c=0.79):
+    """Sewer sink rate [mm/h] = C * i(t_c, T): the flow per unit area that the design pipes carry.
+
+    T = 5 yr: the old rule for provincial cities (Kaohsiung). C = 0.79: median for residential
+    areas (guide table 3-8). t_c = 60 min: an assumed trunk concentration time. All three are
+    choices, not data from the Kaohsiung plans.
+    """
+    return float(runoff_c * design_intensity(tc_min, T))
 
 
 # ---------------------------------------------------------------- bed and river channel
@@ -133,12 +161,16 @@ def river_network(z, level=0.8, min_size=10, max_carve=60):
     return channel, carve, report
 
 
-def condition_bed(z, level=0.8, min_size=10, max_carve=60, carve_to=None, depth=0.0):
+def condition_bed(z, level=0.8, min_size=10, max_carve=60, carve_to=None, depth=0.0, uncarve=None):
     """Model bed: open the bridge cells and (option) lower the channel by `depth` metres.
 
     carve_to: bed level for the carved cells [m]; default = the median of the channel cells.
+    uncarve: boolean mask of cells that must keep the DTM level (for example the carve cells
+    that bridges.py finds far from any OSM bridge or waterway).
     """
     channel, carve, pieces = river_network(z, level, min_size, max_carve)
+    if uncarve is not None:
+        carve = carve & ~uncarve
     zc = z.copy()
     base = float(np.median(z[channel])) if carve_to is None else carve_to
     zc[carve] = np.minimum(zc[carve], base)
@@ -386,7 +418,7 @@ SENSOR_FILES = {"official": "flood_depth_colife_official_box.csv", "kiang": "flo
 
 def dump_json(res):
     """JSON text: one key per line, but each row of a list of records on one line (a table)."""
-    rows = {k: res[k] for k in ("per_sensor",) if k in res}
+    rows = {k: res[k] for k in ("per_sensor", "carve_groups", "bridge_crossings") if k in res}
     bed = dict(res.get("bed", {}))
     pieces = bed.pop("closed_pieces", res.get("bed_closed_pieces"))
     top = {k: v for k, v in res.items() if k not in rows and k not in ("bed", "bed_closed_pieces")}
@@ -485,7 +517,7 @@ def score(tag, sens=None, write=True):
     return res
 
 
-def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="10min"):
+def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="10min", bed_opts=None):
     """Typhoon Gaemi on the Kaohsiung box. t0 = 2024-07-24 12:00 UTC.
 
     rain_data: "10min" (official Civil IoT history files, the default) or "hourly"
@@ -493,9 +525,15 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
 
     The tide and the Love River level are not available (see events/kaemi/DATA_SOURCES.md).
     tide_m is a constant sea level [m TWVD2001] at the river mouth: an assumption.
+    tide_m can also be the path of a CSV with columns time (ISO 8601) and level_m.
     """
     hourly = rain_data == "hourly"
-    tag = tag or f"gaemi_tide{tide_m:g}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
+    if isinstance(tide_m, str):
+        ts, cols = read_series(tide_m, GAEMI_T0)
+        tide, tide_name = tide_level(ts, cols["level_m"]), os.path.splitext(os.path.basename(tide_m))[0]
+    else:
+        tide, tide_name = (lambda t: tide_m), f"{tide_m:g}"
+    tag = tag or f"gaemi_tide{tide_name}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
     z = catchment.read_moi()
     t_end, dep, st = gaemi_rain() if hourly else gaemi_rain10()
     period = 3600.0 if hourly else 600.0
@@ -511,8 +549,8 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
                 pi.append(min(max(i + di, 0), catchment.N - 1))
                 owner.append(s["name"])
     probes = (np.array(pj), np.array(pi))
-    out, zc, info = simulate(z, rain, lambda t: tide_m, hours * 3600.0, n=n, sewer_mm_h=sewer_mm_h,
-                             probes=probes, probe_dt=300.0)
+    out, zc, info = simulate(z, rain, tide, hours * 3600.0, n=n, sewer_mm_h=sewer_mm_h,
+                             probes=probes, probe_dt=300.0, bed_opts=bed_opts)
     owner = np.array(owner)
     res = summary(out, info, {
         "case": tag, "t0_utc": GAEMI_T0.isoformat(), "hours": hours, "tide_m_twvd2001_assumed": tide_m,
@@ -598,9 +636,15 @@ def plot_gaemi(h_max, zc, sens, pt, centre, best, tag, hours):
 if __name__ == "__main__":
     if sys.argv[1] == "synthetic":
         synthetic(float(sys.argv[2]) if len(sys.argv) > 2 else 6.0)
+    elif sys.argv[1] == "design":
+        t = np.array([10, 20, 30, 40, 60, 90, 120])
+        print("duration [min]:", t.tolist())
+        for T in KAOHSIUNG_HORNER:
+            print(f"{T} yr i [mm/h]:", np.round(design_intensity(t, T), 1).tolist(),
+                  f"| C*i(60 min) = {design_rate(T):.1f} mm/h")
     elif sys.argv[1] == "gaemi":
-        # python event.py gaemi [hours] [tide_m] [sewer_mm_h] [10min|hourly]
-        a = [float(x) for x in sys.argv[2:5]]
+        # python event.py gaemi [hours] [tide_m|tide.csv] [sewer_mm_h] [10min|hourly]
+        a = [x if x.endswith(".csv") else float(x) for x in sys.argv[2:5]]
         gaemi(*a, rain_data=sys.argv[5] if len(sys.argv) > 5 else "10min")
     elif sys.argv[1] == "plot":
         replot(sys.argv[2])

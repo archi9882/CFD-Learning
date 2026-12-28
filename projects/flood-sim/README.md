@@ -310,7 +310,7 @@ The data sources are in `events/kaemi/DATA_SOURCES.md`.
 | Sea level at the mouth | Constant 0.6 m or 1.36 m in the tidal cells (49 cells at the south and west edges). The tide series is missing. NCDR gives a 136 cm peak at the Kaohsiung tide station with no datum. | assumption |
 | Other box edges | "outflow" (water leaves, none enters) | assumption |
 | Rain | 14 CWA gauges, official 10 min values (Civil IoT history), inverse distance squared. Box mean 440.50 mm in the 20 h from 2024-07-24 12:00 UTC. The hourly third-party copy gives the same total. | official data |
-| Sewers and pumps | Not modelled as pipes. Sensitivity: a uniform sink of 0 or 20 mm/h. | assumption |
+| Sewers and pumps | Not modelled as pipes. Sensitivity: a uniform sink of 0 or 20 mm/h (fit), or 45.7 and 64.5 mm/h (design rule, see "Sewer design capacity"). | assumption |
 | Buildings | Not in the bed. One Manning n = 0.03 for all surfaces. | assumption |
 | Validation | 16 Civil IoT flood sensors in the box (depth above the road, about 10 min), official history files. The third-party snapshots have the same peaks. | official data |
 
@@ -373,6 +373,58 @@ Arrival bias = model minus sensor time of the first 0.10 m (negative = model too
 One run per setting. Each run is deterministic, so there is no seed spread. The spread that
 matters here comes from the assumptions in the table above, not from random numbers.
 
+### Sewer design capacity (independent of the sensors)
+
+Source: NLMA, 《雨水下水道設計指南》 (2020-09), table 3-4, Kaohsiung weather station, Horner
+fits of the Water Resources Agency: i = A / (t + B)^c [mm/h, t in min]. `python event.py design`:
+
+| T [yr] | A | B | c | i(10) | i(30) | i(60) | i(120) | C i(60) [mm/h] |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 781.267 | 12.938 | 0.607 | 116.7 | 79.7 | 57.8 | 40.2 | 45.7 |
+| 3 | 869.887 | 15.274 | 0.639 | 110.4 | 76.1 | 55.0 | 37.8 | 43.4 |
+| 5 | 1445.556 | 32.397 | 0.635 | 133.9 | 104.7 | 81.6 | 59.4 | 64.5 |
+
+(The 3 yr fit uses ROC years 49-89; the 2 and 5 yr fits use 37-39 and 49-104. The guide prints
+the 2 and 5 yr rows up to 0.9 mm/h different from the formula; a test checks both.)
+
+The design rule is the rational method, Q = C i A / 360. So the pipes carry a flow per unit area
+of C i(t_c, T). That is the sink rate. My choices (not from the Kaohsiung plans): T = 5 yr (the
+old rule for provincial cities; the guide now recommends 2-10 yr), C = 0.79 (median for
+residential areas, guide table 3-8), t_c = 60 min (assumed trunk concentration time). A shorter
+t_c gives a larger rate, so 60 min is the low end for a trunk.
+
+Same set-up as the main runs (sea level 0.6 m, 10 min rain), street level:
+
+| run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
+|---|---|---|---|---|---|---|---|---|---|
+| gaemi_tide0.6_sewer20_r10 (fit) | -0.16 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | 1.3e-07 | 18 |
+| gaemi_tide0.6_sewer45.7_r10 (2 yr) | -0.42 | 0.42 | 0.53 | 10/4/0 | 0.71 | 1.8 | -0.4 | -1.1e-08 | 12 |
+| gaemi_tide0.6_sewer64.5_r10 (5 yr) | -0.55 | 0.55 | 0.66 | 1/13/0 | 0.07 | 0.8 | -2.1 | 1.7e-07 | 8 |
+
+Centre cell: 45.7 mm/h gives bias -0.34 m, H/M/F 12/2/0, CSI 0.86, arrival +2.0 h;
+64.5 mm/h gives -0.54 m, 2/12/0, CSI 0.14. Flooded area (> 0.10 m): 10.3 km^2 (20 mm/h),
+5.3 km^2 (45.7), 1.1 km^2 (64.5). The box-mean rain peaked at 84.3 mm/h (10 min) and
+69.5 mm/h (1 h mean).
+
+Result: **a sewer that works at its design capacity almost removes the flood.** With the 5 yr
+capacity only 1 of 14 flooded sensors floods in the model. The sensors show that the real
+system removed far less during Gaemi; the 20 mm/h fit is about one third of the 5 yr value.
+Guesses for the gap, each with a test:
+
+- Backwater: the outfalls drain to the Love River, and a high river or sea level blocks them.
+  Test: the river stage at the outfalls (Kaohsiung WRB data), or a sink that falls to zero when
+  the river level is above the outfall invert.
+- The design flow is for each pipe at its own t_c, not for the whole area at once. A uniform sink
+  also acts where no pipe exists. Test: a 1D pipe network (SWMM) on the trunk lines.
+- Inlets, blocked grates and pumping-station limits. Test: the pumping-station records.
+- Not all planned pipes exist. The guide gives 669.83 km built in Kaohsiung up to 2019 but no
+  rate for the box.
+
+A model error that this test showed: the sink removes water from every wet cell, also from the
+river channel. With 64.5 mm/h the sink removed 1.134e7 m^3 against 1.101e7 m^3 of rain, and the
+tidal cells added 2.6e5 m^3. So the sink also drains the river, and the sea refills it. This
+is not physical. Fix (open): apply the sink only outside the channel cells.
+
 ### What the comparison shows
 
 1. **The missing sewers leave three marks.** Without a sink the model floods 6.8 to 7.4 h too
@@ -390,7 +442,9 @@ matters here comes from the assumptions in the table above, not from random numb
    needed for the recession. Test: a 1D sewer model, or the pumping-station records.
 4. **20 mm/h is not a measured value.** I chose it from the rain rate at which the sensors start
    to read water. So the good arrival time partly comes from a fit to the same data. The
-   Kaohsiung sewer design intensity would give an independent value.
+   independent design value (45.7 to 64.5 mm/h) is 2.3 to 3.2 times larger and removes most of
+   the flood (see "Sewer design capacity"). So the fit says that the real system worked far
+   below its design capacity during Gaemi. Why is open; the guesses are in that section.
 5. **Representativeness.** FL0002 stands on a street next to a 45-degree canal. The centre cell
    is the canal: 2.69 m (10 min rain, sink) against 1.44 m measured; street level gives much
    less. Neither value is right. The 20 m grid cannot resolve a street beside a canal.
@@ -407,6 +461,8 @@ matters here comes from the assumptions in the table above, not from random numb
 
 - No tide series and no Love River stage. The sea level is a constant assumption.
 - No sewer network and no pumps. The sink is a uniform rate; it does not fill up or surcharge.
+  It also removes water from the river channel (see "Sewer design capacity").
+- The design sink uses my choices of T, C and t_c, not the Kaohsiung sewer plans.
 - The rain and sensor data are official files from the Civil IoT history service. Its TLS
   certificate had expired; the download accepted only the one pinned certificate (Archi's decision).
 - The carved bridge and channel cells are a guess from the bed alone.
@@ -429,7 +485,8 @@ The verification chain caught each of these. Each one gave a plausible result be
 8. **My own misreading of the report graphs.** I first read the 6A G6 level at 30 s as 0.20 m. A zoomed copy of the figure shows about 0.163 m. I also read the 6B G6 level at 120 s from the plateau before a steep fall (4.3 m); the curves at 120 s are at about 3.7 to 3.9 m. Now I read reference values only on flat parts of the curves and from zoomed figures.
 9. **Two more wrong guesses, on EA Test 2 point 5.** I guessed that the 20 m block mean lowers a sill, and later that the dry-depth threshold lets a film move. A point-sampled bed and H_DRY = 1 mm both left the arrival time almost unchanged. See gate 2d.
 10. **An open boundary that makes water (step 3).** The "open" side continues the bed slope into the ghost cell and copies the depth. Where the bed rises out of the box, the ghost water level is higher than the edge cell, so water flows in, and more water makes more inflow. The first 1 h synthetic run on the Kaohsiung box took in 1.8e7 m^3 through the edges against 1.0e6 m^3 of rain. The mass budget still closed, because the budget counts boundary flux. So mass conservation alone did not catch it; the size of the boundary term did. Fix: a new "outflow" side (flat ghost bed, outward velocity only). A test shows that "open" takes water in on a bowl and "outflow" does not.
-11. **Bridges as dams (step 3).** The LiDAR DTM keeps the Love River bridge decks (1.7 to 5.7 m) across a channel at about 0.1 m. In the model they cut the river into closed ponds. `event.py` finds the blocked reaches and opens a least-cost path through them (53 cells). This is a guess about which cells are bridges; a bridge map must confirm it.
+11. **Bridges as dams (step 3).** The LiDAR DTM keeps the Love River bridge decks (1.7 to 5.7 m) across a channel at about 0.1 m. In the model they cut the river into closed ponds. `event.py` finds the blocked reaches and opens a least-cost path through them (114 cells with the corner fix). This is a guess about which cells are bridges; a bridge map must confirm it.
+12. **A sink that drains the river (step 3).** With the design sink, the sewer sink removed more water than the rain gave. The budget closed, so mass conservation did not catch it; the size of the sink term against the rain did. The sink acts on the river cells, and the tidal cells refill them.
 
 ## Limits and parts not verified
 
