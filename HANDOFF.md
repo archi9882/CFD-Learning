@@ -91,6 +91,8 @@ Last update: 2026-12-28
 
 - Part d adds the Gaemi results with the official 10 min rain and the README step 3 section.
 
+- Part e adds the hourly-rain cross-check runs, the first 30 h run and the synthetic test run.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
