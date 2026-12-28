@@ -87,6 +87,11 @@ Last update: 2026-12-28 (gateway PR 3)
   Archi removed the items that are not about flood-sim from the claude.ai project shared folder.
   The repository code stays (Archi's decision). The root README numbers have gate C markers.
 
+- Step 3 is merged in parts. Part b adds the bed crop (`catchment.py`), the site record,
+  `metrics.py` and the Gaemi data files.
+
+- Part c adds `event.py` (bed conditioning, rain field, Gaemi runner) and `test_metrics.py`.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
