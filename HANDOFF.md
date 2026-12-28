@@ -92,6 +92,8 @@ Last update: 2026-12-28 (gateway PR 3)
 
 - Part c adds `event.py` (bed conditioning, rain field, Gaemi runner) and `test_metrics.py`.
 
+- Part d adds the Gaemi results with the official 10 min rain and the README step 3 section.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
