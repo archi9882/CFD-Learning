@@ -1,11 +1,11 @@
-# Flood simulator, version 1: solver core and verification chain
+# Flood simulator, version 1: solver core, verification chain, first real event
 
 This project builds a flood inundation simulator for urban planners.
 Planners ask "what happens if this rain falls?" and compare two scenarios.
 The plan is in the blueprint (claude.ai artifact "洪水模擬器架構藍圖").
 
-This folder holds steps 1 and 2 of the plan: the solver core and its verification chain.
-There is no FNO, API, Docker or real catchment yet.
+This folder holds steps 1 to 3 of the plan: the solver core, its verification chain, and a
+first real event (Typhoon Gaemi, Kaohsiung Sanmin, July 2024). There is no FNO, API or Docker yet.
 The solver has a NumPy backend (the reference) and a Numba backend (about 8 times faster on 4 cores).
 
 ## Governing equations
@@ -295,6 +295,105 @@ Estimate for the blueprint case (5 x 5 km, 20 m cells, 6 h, order 2): about 32,0
 This is an estimate, not a measurement of that case.
 For planners who compare scenarios, a few minutes is acceptable. An FNO is not necessary for that.
 
+## Step 3: a real catchment and a real event
+
+Site and event: Kaohsiung Sanmin and the Love River basin, Typhoon Gaemi (2024-07-24 to 07-26).
+The reasons and the all-Taiwan comparison are in `SITE_SELECTION.md`.
+The data sources are in `events/kaemi/DATA_SOURCES.md`.
+
+### Model set-up
+
+| Item | Choice | Status |
+|---|---|---|
+| Bed | MOI 20 m LiDAR DTM, 250 x 250 cells, TWD97 TM2, TWVD2001. LiDAR date 2024-06-28 (4 weeks before Gaemi). | data |
+| Love River channel | LiDAR sees the water surface (about 0.1 m), not the river bed. Bridge decks (1.7-5.7 m) cut the channel into closed ponds. `event.py` opens them by a least-cost path, and opens 45-degree channels at corner contacts: 114 cells. | guess; check with a bridge map |
+| Sea level at the mouth | Constant 0.6 m or 1.36 m in the tidal cells (49 cells at the south and west edges). The tide series is missing. NCDR gives a 136 cm peak at the Kaohsiung tide station with no datum. | assumption |
+| Other box edges | "outflow" (water leaves, none enters) | assumption |
+| Rain | 14 CWA gauges, official 10 min values (Civil IoT history), inverse distance squared. Box mean 440.50 mm in the 20 h from 2024-07-24 12:00 UTC. The hourly third-party copy gives the same total. | official data |
+| Sewers and pumps | Not modelled as pipes. Sensitivity: a uniform sink of 0 or 20 mm/h. | assumption |
+| Buildings | Not in the bed. One Manning n = 0.03 for all surfaces. | assumption |
+| Validation | 16 Civil IoT flood sensors in the box (depth above the road, about 10 min), official history files. The third-party snapshots have the same peaks. | official data |
+
+Two model values are compared with each sensor:
+
+- **centre cell**: the depth in the 20 m cell that holds the sensor.
+- **street level**: the highest water level of the wet cells in the 3 x 3 block, minus the median bed of the block.
+  A sensor stands on a road. A 20 m cell can be a drain or a canal, with a bed metres below the road.
+  I added this value after the first comparison showed such a cell (FL0002, see below).
+  So it is a choice made after I saw the data. Both values are in the table.
+
+### Results
+
+Main runs: official 10 min rain, 20 h from 2024-07-24 12:00 UTC. The tag gives the sea level [m]
+and the sewer sink [mm/h]; `_r10` = 10 min rain.
+
+Model value **street level**:
+
+| run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
+|---|---|---|---|---|---|---|---|---|---|
+| gaemi_tide0.6_sewer0_r10 | 0.22 | 0.30 | 0.34 | 14/0/2 | 0.88 | -6.8 | 0.2 | -9.1e-08 | 32 |
+| gaemi_tide0.6_sewer20_r10 | -0.16 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | 1.3e-07 | 18 |
+| gaemi_tide1.36_sewer20_r10 | -0.10 | 0.25 | 0.37 | 13/1/2 | 0.81 | -0.3 | 1.2 | 2.9e-07 | 23 |
+
+Model value **centre cell**:
+
+| run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
+|---|---|---|---|---|---|---|---|---|---|
+| gaemi_tide0.6_sewer0_r10 | 0.45 | 0.45 | 0.70 | 14/0/1 | 0.93 | -7.4 | 0.2 | -9.1e-08 | 32 |
+| gaemi_tide0.6_sewer20_r10 | 0.05 | 0.22 | 0.36 | 13/1/1 | 0.87 | -0.4 | 0.8 | 1.3e-07 | 18 |
+| gaemi_tide1.36_sewer20_r10 | 0.13 | 0.23 | 0.42 | 14/0/1 | 0.93 | -1.2 | 1.1 | 2.9e-07 | 23 |
+
+Wall time: Numba, 4 cores, 250 x 250 cells; other runs shared the CPU part of the time.
+Flooded area (peak depth > 0.10 m, 10 min rain): 13.3 km^2 without sink, 10.3 km^2 with the
+20 mm/h sink (of 25 km^2). Figures: `figures/14_event_<tag>.png`.
+
+Threshold for "flooded": 0.10 m. H/M/F = hits, misses, false alarms over the 16 sensors.
+Arrival bias = model minus sensor time of the first 0.10 m (negative = model too early).
+One run per setting. Each run is deterministic, so there is no seed spread. The spread that
+matters here comes from the assumptions in the table above, not from random numbers.
+
+### What the comparison shows
+
+1. **The missing sewers leave three marks.** Without a sink the model floods 6.8 to 7.4 h too
+   early, peaks 0.22 to 0.45 m too deep (mean bias), and keeps the water after the rain stops.
+   The sensors stay dry until the rain exceeds about 20 mm/h (07-24 21:00 UTC onward) and drain
+   within about 2 h after the peak. Before the hourly-rain sink run I predicted that a 20 mm/h
+   sink would move the arrival close to the sensors. Result: arrival bias +0.3 h (hourly rain),
+   -0.3 to -0.4 h (10 min rain). The prediction held.
+2. **Rain resolution matters for a threshold.** The 10 min rain has short bursts above 20 mm/h
+   that the hourly mean hides. A sink acts like a threshold on the intensity, so the bursts start
+   the flooding earlier: the arrival bias moves from +0.3 h to -0.3 h. The totals are the same.
+3. **The sink fixes the onset, not the recession.** With 20 mm/h the model still drains much
+   slower than the sensors. A uniform sink cannot remove water fast from one street: inlets and
+   pumping stations do that locally. Guess: a real pipe network with outfalls to the river is
+   needed for the recession. Test: a 1D sewer model, or the pumping-station records.
+4. **20 mm/h is not a measured value.** I chose it from the rain rate at which the sensors start
+   to read water. So the good arrival time partly comes from a fit to the same data. The
+   Kaohsiung sewer design intensity would give an independent value.
+5. **Representativeness.** FL0002 stands on a street next to a 45-degree canal. The centre cell
+   is the canal: 2.69 m (10 min rain, sink) against 1.44 m measured; street level gives much
+   less. Neither value is right. The 20 m grid cannot resolve a street beside a canal.
+6. **What the model gets right.** With the sink, 13 of 14 flooded sensors are flooded in the
+   model, the mean peak time is 0.8 to 0.9 h late, and the peak depth error is within 0.2 m at
+   RV1050, RV1058, RV1053 and FL0003 (centre cell).
+7. **Sea level matters only near the river.** Sea level 1.36 m instead of 0.6 m raises the peak
+   by 0.10 to 0.13 m at 7 sensors near the river (RV1058, RV1052, RV1049, RV1053, RV1047, FL0075,
+   FL0039), by 0.27 m in the canal cell of FL0002, and by 0.00 to 0.06 m at the other 8 (centre
+   cell, 10 min rain). The flooded area grows from 10.3
+   to 10.5 km^2. So the missing tide series limits the riverside results most.
+
+### Step 3 limits
+
+- No tide series and no Love River stage. The sea level is a constant assumption.
+- No sewer network and no pumps. The sink is a uniform rate; it does not fill up or surcharge.
+- The rain and sensor data are official files from the Civil IoT history service. Its TLS
+  certificate had expired; the download accepted only the one pinned certificate (Archi's decision).
+- The carved bridge and channel cells are a guess from the bed alone.
+- The river channel has no depth below the LiDAR water surface.
+- One event and one grid (20 m). No grid study on the real catchment yet.
+- Two sensors (FL0002 1.44 m, FL0003 1.36 m) read much more than their neighbours. They can be
+  real or saturated. Not checked.
+
 ## Errors that I found in my own output
 
 The verification chain caught each of these. Each one gave a plausible result before the test.
@@ -308,11 +407,12 @@ The verification chain caught each of these. Each one gave a plausible result be
 7. **A constant with hidden units.** The Froude similarity test showed that `H_DRY` is a fixed length (gate 2e). It is not a bug, but it is the only part of the scheme that does not scale. Now a test documents it.
 8. **My own misreading of the report graphs.** I first read the 6A G6 level at 30 s as 0.20 m. A zoomed copy of the figure shows about 0.163 m. I also read the 6B G6 level at 120 s from the plateau before a steep fall (4.3 m); the curves at 120 s are at about 3.7 to 3.9 m. Now I read reference values only on flat parts of the curves and from zoomed figures.
 9. **Two more wrong guesses, on EA Test 2 point 5.** I guessed that the 20 m block mean lowers a sill, and later that the dry-depth threshold lets a film move. A point-sampled bed and H_DRY = 1 mm both left the arrival time almost unchanged. See gate 2d.
+10. **An open boundary that makes water (step 3).** The "open" side continues the bed slope into the ghost cell and copies the depth. Where the bed rises out of the box, the ghost water level is higher than the edge cell, so water flows in, and more water makes more inflow. The first 1 h synthetic run on the Kaohsiung box took in 1.8e7 m^3 through the edges against 1.0e6 m^3 of rain. The mass budget still closed, because the budget counts boundary flux. So mass conservation alone did not catch it; the size of the boundary term did. Fix: a new "outflow" side (flat ghost bed, outward velocity only). A test shows that "open" takes water in on a bowl and "outflow" does not.
+11. **Bridges as dams (step 3).** The LiDAR DTM keeps the Love River bridge decks (1.7 to 5.7 m) across a channel at about 0.1 m. In the model they cut the river into closed ponds. `event.py` finds the blocked reaches and opens a least-cost path through them (53 cells). This is a guess about which cells are bridges; a bridge map must confirm it.
 
 ## Limits and parts not verified
 
 - Rain-on-grid at 20 m: the order 2 result on a uniform slope is good, but real terrain has curvature and micro-topography that a 20 m grid cannot see.
-- No real catchment and no historical event yet (blueprint step 3).
 - EA reference values are read by eye from graphs. Test 8A is not in the public data set.
 - EA Test 5 ran only at the specified 50 m grid. Test 6 ran only at the specified grids.
 - One machine for the speed numbers. The wall times of the EA runs were measured while other runs shared the CPU.
@@ -338,4 +438,4 @@ The verification chain caught each of these. Each one gave a plausible result be
 | `metrics.py` | Peak depth error, CSI, arrival and peak time |
 | `test_metrics.py` | Tests for the metrics and the bed conditioning |
 | `events/kaemi/` | Gaemi rain and sensor data, with DATA_SOURCES.md |
-| `run_all.sh` | Runs everything, about 1.5 hours with Numba on 4 cores |
+| `run_all.sh` | Runs everything, about 5 hours with Numba on 4 cores |
