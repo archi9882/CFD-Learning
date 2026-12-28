@@ -1,0 +1,23 @@
+{
+ "source": "copernicus",
+ "crs": "EPSG:3826",
+ "x0": 170540.0,
+ "y0": 2543380.0,
+ "dx": 20.0,
+ "n": 250,
+ "bed_min_m": 5.689057159956001,
+ "bed_max_m": 49.527023550562355,
+ "bed_mean_m": 18.72264001783334,
+ "slope_median": 0.047817458248183974,
+ "slope_p90": 0.10982973982705153,
+ "depression_volume_m3": 9069459.99065016,
+ "depression_volume_mm_over_box": 362.77839962600643,
+ "depression_area_fraction_gt_5cm": 0.33544,
+ "edge_min_m": 6.993494483204342,
+ "edge_sides_mean_m": {
+  "south": 19.032675162839016,
+  "north": 14.094889798454426,
+  "west": 19.455696055211718,
+  "east": 12.976479735595708
+ }
+}
