@@ -296,7 +296,7 @@ def synthetic(hours=6.0):
     np.savez_compressed("results/event_synthetic.npz", h_max=out["h_max"], t_arrival=out["t_arrival"],
                         z_model=zc, probe_t=out["probes"]["t"], probe_h=out["probes"]["h"])
     with open("results/event_synthetic.json", "w") as f:
-        json.dump(res, f, indent=1)
+        f.write(dump_json(res))
     print(json.dumps(res, indent=1))
     plot(out, zc, "Synthetic storm (made up, not Gaemi)", "figures/13_event_synthetic.png", pts)
 
@@ -384,6 +384,24 @@ def gaemi_rain10(t0=GAEMI_T0):
 SENSOR_FILES = {"official": "flood_depth_colife_official_box.csv", "kiang": "flood_depth_kiang_box.csv"}
 
 
+def dump_json(res):
+    """JSON text: one key per line, but each row of a list of records on one line (a table)."""
+    rows = {k: res[k] for k in ("per_sensor",) if k in res}
+    bed = dict(res.get("bed", {}))
+    pieces = bed.pop("closed_pieces", res.get("bed_closed_pieces"))
+    top = {k: v for k, v in res.items() if k not in rows and k not in ("bed", "bed_closed_pieces")}
+    if "bed" in res:
+        top["bed"] = bed
+    text = json.dumps(top, indent=1, default=float)[:-2]
+    parts = []
+    if pieces is not None:
+        parts.append(' "bed_closed_pieces": [\n' + ",\n".join(
+            "  " + json.dumps(p, default=float) for p in pieces) + "\n ]")
+    for k, v in rows.items():
+        parts.append(f' "{k}": [\n' + ",\n".join("  " + json.dumps(r, default=float) for r in v) + "\n ]")
+    return text + (",\n" + ",\n".join(parts) if parts else "") + "\n}\n"
+
+
 def gaemi_sensors(t0=GAEMI_T0, source="official"):
     """Flood sensor series inside the box: list of {name, label, x, y, t [s], depth [m]}."""
     out = {}
@@ -463,7 +481,7 @@ def score(tag, sens=None, write=True):
                 "compare_street_level": sum_l, "per_sensor": rows_c})
     if write:
         with open(f"results/event_{tag}.json", "w") as f:
-            json.dump(res, f, indent=1, default=float)
+            f.write(dump_json(res))
     return res
 
 
@@ -506,7 +524,7 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
     np.savez_compressed(f"results/event_{tag}.npz", h_max=out["h_max"], t_arrival=out["t_arrival"],
                         z_model=zc, probe_t=out["probes"]["t"], probe_h=out["probes"]["h"], owner=owner)
     with open(f"results/event_{tag}.json", "w") as f:
-        json.dump(res, f, indent=1, default=float)
+        f.write(dump_json(res))
     res = score(tag, sens)
     print(json.dumps({k: v for k, v in res.items() if k not in ("per_sensor", "bed")}, indent=1, default=float))
     replot(tag)

@@ -458,6 +458,5 @@ The verification chain caught each of these. Each one gave a plausible result be
 | `event.py` | Step 3 events: bed conditioning, rain field, sea level, Gaemi run and comparison |
 | `metrics.py` | Peak depth error, CSI, arrival and peak time |
 | `test_metrics.py` | Tests for the metrics and the bed conditioning |
-| `colife_history.py` | Downloader for the Civil IoT history archive (not used; see HANDOFF) |
 | `events/kaemi/` | Gaemi rain and sensor data, with DATA_SOURCES.md |
 | `run_all.sh` | Runs everything, about 5 hours with Numba on 4 cores |
