@@ -70,6 +70,20 @@ Last update: 2026-12-28
 - Progress tracker for the flood simulator: https://claude.ai/artifact/XBK25B4gYywHe4hMNStZrH
   It shows the six blueprint steps. Update its JSON data block when a step or item changes.
 
+- Merge gateway, part 1 (A, B, C) is merged (PR 9). The ruleset `main gateway` is active.
+  A test PR (PR 11) with a wrong README number was refused by GitHub (HTTP 405).
+- Merge gateway, part 2: CODEOWNERS, `gateway/check_tests.py` (tests only grow) and
+  `gateway/run_tests.py` (one process per test file, protected files first). See `docs/gateway.md`.
+  - Agents merge their own PRs. GitHub Actions runs the checks. Archi owns the gateway.
+  - Gate C found an error in `projects/pinn-cavity/README.md`: the Re=1000 final loss was 3.3e-3.
+    `metrics.json` gives 3.245e-3, which rounds to 3.2e-3. The README now says 3.2e-3.
+  - New fast test `projects/pinn-cavity/test_fd.py` (about 15 s): FD 33 and 65 against `metrics.json` and Ghia.
+  - The flood-sim README has no gate C markers yet. Add them after PR 8 merges, to avoid a conflict.
+
+- Root `README.md` now puts the flood simulator first. pinn-cavity is the earlier project.
+  Archi removed the items that are not about flood-sim from the claude.ai project shared folder.
+  The repository code stays (Archi's decision). The root README numbers have gate C markers.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -82,6 +96,10 @@ Last update: 2026-12-28
    Kaohsiung sewer design rain intensity and replace the 20 mm/h guess.
    Optional: run EA Test 2 at 5 m to confirm the point 5 grid trend.
 7. Later: set up Docker for OpenFOAM and SU2 work.
+
+8. Gateway: Archi turns on "Require review from Code Owners" in the ruleset after PR 2 merges.
+9. Gateway PR 3: nightly run, golden values and `gate-nightly-clear`.
+10. Add gate C markers to the flood-sim README.
 
 ## Open questions
 
@@ -104,6 +122,12 @@ Last update: 2026-12-28
   7.8e-4 m at wet/dry fronts in Test 6A. Probably not important for planners.
 
 ## Key decisions
+
+- 2026-12-28, Archi: the flood simulator is the main focus. The repository code for other projects stays.
+- 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.
+- 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
+- 2026-12-28, Archi: new test files need no review. CODEOWNERS lists each existing test file by name.
+- 2026-12-28, Archi: a failed nightly run opens an issue and stops agent merges until it is fixed.
 
 - This repository holds code, results and portfolio text only.
   Short learning notes go in `notes/`. Long lessons stay in the claude.ai project.

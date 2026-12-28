@@ -1,0 +1,57 @@
+# Merge gateway. An agent may merge a pull request only when every job here passes.
+# The ruleset on main lists these job names as required status checks.
+# Do not rename a job without a change to the ruleset. See docs/gateway.md.
+name: gateway
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate-a-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff pytest
+      - name: Lint (syntax errors and undefined names only)
+        run: ruff check --select E9,F63,F7,F82 .
+      - name: Gateway self-tests
+        run: pytest -q gateway/
+      - name: Hygiene rules
+        run: python gateway/check_hygiene.py origin/${{ github.base_ref || 'main' }}
+      - name: Tests only grow
+        run: python gateway/check_tests.py origin/${{ github.base_ref || 'main' }}
+
+  gate-b-physics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install numpy scipy matplotlib numba pytest
+      - name: Fast tests, one process per file, protected files first
+        run: python gateway/run_tests.py
+
+  gate-c-numbers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: README numbers agree with results files
+        run: python gateway/check_numbers.py origin/${{ github.base_ref || 'main' }}
