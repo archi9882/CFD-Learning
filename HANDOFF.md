@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-28 (gateway PR 2)
+Last update: 2026-12-28 (gateway PR 3)
 
 ## Current progress
 
@@ -46,7 +46,10 @@ Last update: 2026-12-28 (gateway PR 2)
 - Merge gateway, part 1 (A, B, C) is merged (PR 9). The ruleset `main gateway` is active.
   A test PR (PR 11) with a wrong README number was refused by GitHub (HTTP 405).
 - Merge gateway, part 2: CODEOWNERS, `gateway/check_tests.py` (tests only grow) and
-  `gateway/run_tests.py` (one process per test file, protected files first). See `docs/gateway.md`.
+  `gateway/run_tests.py` (one process per test file, protected files first). Merged (PR 12).
+- Merge gateway, part 3: full run (gate D), `projects/flood-sim/golden/golden.json` (90 entries:
+  15 invariant, 10 benchmark, 65 regression), `gateway/check_golden.py`, `gate-full-run-clear`.
+  See `docs/gateway.md`. The regression tolerance 1e-6 is provisional.
   - Agents merge their own PRs. GitHub Actions runs the checks. Archi owns the gateway.
   - Gate C found an error in `projects/pinn-cavity/README.md`: the Re=1000 final loss was 3.3e-3.
     `metrics.json` gives 3.245e-3, which rounds to 3.2e-3. The README now says 3.2e-3.
@@ -67,9 +70,10 @@ Last update: 2026-12-28 (gateway PR 2)
 6. Flood simulator, step 3: choose a 5 x 5 km catchment, read the DTM, reproduce one event.
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
-8. Gateway: Archi turns on "Require review from Code Owners" in the ruleset after PR 2 merges.
-9. Gateway PR 3: nightly run, golden values and `gate-nightly-clear`.
-10. Add gate C markers to the flood-sim README.
+8. Gateway: Archi adds `gate-full-run-clear` to the ruleset required checks.
+9. Gateway: read the first full run on the GitHub runner. Set the regression tolerance from its noise floor.
+10. Gateway: add golden entries for flood-sim step 3 after PR 8 merges.
+11. Add gate C markers to the flood-sim README.
 
 ## Open questions
 
@@ -93,7 +97,9 @@ Last update: 2026-12-28 (gateway PR 2)
 - 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.
 - 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
 - 2026-12-28, Archi: new test files need no review. CODEOWNERS lists each existing test file by name.
-- 2026-12-28, Archi: a failed nightly run opens an issue and stops agent merges until it is fixed.
+- 2026-12-28, Archi: a failed full run opens an issue and stops agent merges until it is fixed.
+- 2026-12-28, Archi: the full run starts after a code change on main and once a week, not every night.
+- 2026-12-28, Archi: golden entries are classed as invariant, benchmark or regression. Each has a reason.
 
 - This repository holds code, results and portfolio text only.
   Short learning notes go in `notes/`. Long lessons stay in the claude.ai project.
