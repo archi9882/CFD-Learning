@@ -24,6 +24,8 @@ python event.py gaemi 20 1.36 20         # the same with sea level 1.36 m
 python event.py design                   # Kaohsiung design rain (NLMA guide table 3-4)
 python event.py gaemi 20 0.6 64.5        # sink = design capacity, 5 yr, t_c 60 min, C 0.79
 python event.py gaemi 20 0.6 45.7        # sink = design capacity, 2 yr
+python bridges.py check                  # carve cells against OSM bridges and waterways
+python bridges.py rerun 20               # 20 mm/h run without the suspect carve cells
 python event.py gaemi 20 0.6 0 hourly    # cross-check runs with the hourly rain copy
 python event.py gaemi 20 0.6 20 hourly
 python event.py gaemi 20 1.36 20 hourly

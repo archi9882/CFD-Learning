@@ -169,6 +169,17 @@ C0V700 and C0V490 is in the hour that ends at 10:00 local. This is consistent.
   for an astronomical tide prediction (no surge).
 - Status: still missing. The constant sea level stays.
 
+## 5. OpenStreetMap bridges and waterways
+
+- File: `osm_bridges_box.csv`. 254 ways (202 with a `bridge` tag, 52 with a `waterway` tag)
+  in lat 22.6165-22.6615, lon 120.280-120.3285. Columns: osm_way, role, kind, name, tunnel,
+  xy_twd97 (points "x y" in EPSG:3826, separated by ";").
+- Source: Overpass API (overpass-api.de), query in `bridges.py` (QUERY), OSM base time
+  2026-12-28T17:22:21Z. The direct connection from the cloud failed (tunnel closed), so the
+  query went through the Apify web-fetch connector. `bridges.py fetch` converted the answer.
+- Licence: (c) OpenStreetMap contributors, ODbL 1.0. OSM is a volunteer map; it can miss
+  bridges, and the data is from 2026, not from 2024.
+
 ## Scripts
 
 `scripts/` holds the extraction scripts as they ran. They use absolute paths under `/tmp/kaemi/`.

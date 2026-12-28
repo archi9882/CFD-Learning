@@ -92,3 +92,12 @@ def test_design_intensity_matches_guide_table():
     for T, row in guide.items():
         assert np.allclose(event.design_intensity(t, T), row, atol=tol[T])
 
+
+def test_bridge_class_beats_waterway():
+    import bridges
+    line = np.array([[0.0, 0.0], [100.0, 0.0]])
+    lines = [{"role": "waterway", "kind": "river", "name": "r", "tunnel": "", "xy": line},
+             {"role": "bridge", "kind": "primary", "name": "b", "tunnel": "", "xy": line + [0, 10]}]
+    cls, d, name = bridges.classify(lines, np.array([50.0, 50.0]), np.array([0.0, 200.0]))
+    assert [bridges.CLASSES[c] for c in cls] == ["bridge", "none"]
+    assert d[0] == 10.0 and name[0] == "primary b"

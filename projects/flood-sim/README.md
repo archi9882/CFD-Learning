@@ -306,7 +306,7 @@ The data sources are in `events/kaemi/DATA_SOURCES.md`.
 | Item | Choice | Status |
 |---|---|---|
 | Bed | MOI 20 m LiDAR DTM, 250 x 250 cells, TWD97 TM2, TWVD2001. LiDAR date 2024-06-28 (4 weeks before Gaemi). | data |
-| Love River channel | LiDAR sees the water surface (about 0.1 m), not the river bed. Bridge decks (1.7-5.7 m) cut the channel into closed ponds. `event.py` opens them by a least-cost path, and opens 45-degree channels at corner contacts: 114 cells. | guess; check with a bridge map |
+| Love River channel | LiDAR sees the water surface (about 0.1 m), not the river bed. Bridge decks (1.7-5.7 m) cut the channel into closed ponds. `event.py` opens them by a least-cost path, and opens 45-degree channels at corner contacts: 114 cells. | guess; checked against OSM (see "Bridge cell check") |
 | Sea level at the mouth | Constant 0.6 m or 1.36 m in the tidal cells (49 cells at the south and west edges). The tide series is missing. NCDR gives a 136 cm peak at the Kaohsiung tide station with no datum. | assumption |
 | Other box edges | "outflow" (water leaves, none enters) | assumption |
 | Rain | 14 CWA gauges, official 10 min values (Civil IoT history), inverse distance squared. Box mean 440.50 mm in the 20 h from 2024-07-24 12:00 UTC. The hourly third-party copy gives the same total. | official data |
@@ -425,6 +425,33 @@ river channel. With 64.5 mm/h the sink removed 1.134e7 m^3 against 1.101e7 m^3 o
 tidal cells added 2.6e5 m^3. So the sink also drains the river, and the sea refills it. This
 is not physical. Fix (open): apply the sink only outside the channel cells.
 
+### Bridge cell check
+
+`bridges.py` compares the 114 carved cells with the OSM bridges and waterways (254 ways; data
+and licence in `events/kaemi/DATA_SOURCES.md`). A line within 30 m (1.5 cells) of a cell
+centre counts. Figure: `figures/15_bridge_check.png`. Table: `results/bridge_check.json`.
+
+| class | cells | meaning |
+|---|---|---|
+| bridge | 48 | the carve removes a bridge deck: expected |
+| waterway | 49 | an open channel narrower than a cell (幸福川, 寶珠溝, upper Love River): the DTM cell shows the bank. The path is right; the cross-section is not |
+| culvert | 3 | only a culvert near: water passes, but in a pipe |
+| weir/dam | 2 | next to an unnamed OSM dam line: a real obstruction |
+| none | 12 | no OSM line within 30 m. 4 groups (bed up to 2.75 m) join a 45-cell and a 10-cell low area (about lon 120.285, lat 22.647, east of the river) to the river. What these low areas are is not checked |
+
+Of the 86 OSM bridges that touch the channel, 59 cross cells that are already low in the DTM
+(the LiDAR ground filter removed the deck; for example 中正橋, 七賢橋, 建國橋 and 高雄橋),
+and 27 cross carved cells.
+
+Test of the 14 suspect cells (none + weir/dam): the run `gaemi_tide0.6_sewer20_r10_osmcarve`
+keeps them at the DTM level. One change against `gaemi_tide0.6_sewer20_r10`.
+
+Result: 100 carved cells instead of 114. Street level and centre cell metrics are the same to
+0.01 m (street level: bias -0.16 m, CSI 0.81, arrival -0.3 h). Only FL0002 changes: centre
+cell 2.686 m to 2.736 m. Flooded area 10.279 to 10.290 km^2. So the suspect cells do not
+change the sensor comparison. I keep the 114-cell bed for the main runs, so that the earlier
+numbers stay comparable; the 12 cells stay an open question.
+
 ### What the comparison shows
 
 1. **The missing sewers leave three marks.** Without a sink the model floods 6.8 to 7.4 h too
@@ -465,7 +492,8 @@ is not physical. Fix (open): apply the sink only outside the channel cells.
 - The design sink uses my choices of T, C and t_c, not the Kaohsiung sewer plans.
 - The rain and sensor data are official files from the Civil IoT history service. Its TLS
   certificate had expired; the download accepted only the one pinned certificate (Archi's decision).
-- The carved bridge and channel cells are a guess from the bed alone.
+- The carved cells are checked against OSM (2026 data), not against a survey. 12 cells have no
+  OSM bridge or waterway near them.
 - The river channel has no depth below the LiDAR water surface.
 - One event and one grid (20 m). No grid study on the real catchment yet.
 - Two sensors (FL0002 1.44 m, FL0003 1.36 m) read much more than their neighbours. They can be
@@ -485,7 +513,7 @@ The verification chain caught each of these. Each one gave a plausible result be
 8. **My own misreading of the report graphs.** I first read the 6A G6 level at 30 s as 0.20 m. A zoomed copy of the figure shows about 0.163 m. I also read the 6B G6 level at 120 s from the plateau before a steep fall (4.3 m); the curves at 120 s are at about 3.7 to 3.9 m. Now I read reference values only on flat parts of the curves and from zoomed figures.
 9. **Two more wrong guesses, on EA Test 2 point 5.** I guessed that the 20 m block mean lowers a sill, and later that the dry-depth threshold lets a film move. A point-sampled bed and H_DRY = 1 mm both left the arrival time almost unchanged. See gate 2d.
 10. **An open boundary that makes water (step 3).** The "open" side continues the bed slope into the ghost cell and copies the depth. Where the bed rises out of the box, the ghost water level is higher than the edge cell, so water flows in, and more water makes more inflow. The first 1 h synthetic run on the Kaohsiung box took in 1.8e7 m^3 through the edges against 1.0e6 m^3 of rain. The mass budget still closed, because the budget counts boundary flux. So mass conservation alone did not catch it; the size of the boundary term did. Fix: a new "outflow" side (flat ghost bed, outward velocity only). A test shows that "open" takes water in on a bowl and "outflow" does not.
-11. **Bridges as dams (step 3).** The LiDAR DTM keeps the Love River bridge decks (1.7 to 5.7 m) across a channel at about 0.1 m. In the model they cut the river into closed ponds. `event.py` finds the blocked reaches and opens a least-cost path through them (114 cells with the corner fix). This is a guess about which cells are bridges; a bridge map must confirm it.
+11. **Bridges as dams (step 3).** The LiDAR DTM keeps the Love River bridge decks (1.7 to 5.7 m) across a channel at about 0.1 m. In the model they cut the river into closed ponds. `event.py` finds the blocked reaches and opens a least-cost path through them (114 cells with the corner fix). The OSM check found that 12 of them are not near any bridge or waterway: the path cut through ground to join a low area to the river.
 12. **A sink that drains the river (step 3).** With the design sink, the sewer sink removed more water than the rain gave. The budget closed, so mass conservation did not catch it; the size of the sink term against the rain did. The sink acts on the river cells, and the tidal cells refill them.
 
 ## Limits and parts not verified
