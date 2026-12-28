@@ -50,6 +50,10 @@ Last update: 2026-12-28
   - New fast test `projects/pinn-cavity/test_fd.py` (about 15 s): FD 33 and 65 against `metrics.json` and Ghia.
   - The flood-sim README has no gate C markers yet. Add them after PR 8 merges, to avoid a conflict.
 
+- Root `README.md` now puts the flood simulator first. pinn-cavity is the earlier project.
+  Archi removed the items that are not about flood-sim from the claude.ai project shared folder.
+  The repository code stays (Archi's decision). The root README numbers have gate C markers.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -82,6 +86,7 @@ Last update: 2026-12-28
 
 ## Key decisions
 
+- 2026-12-28, Archi: the flood simulator is the main focus. The repository code for other projects stays.
 - 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.
 - 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
 - 2026-12-28, Archi: a failed nightly run opens an issue and stops agent merges until it is fixed.
