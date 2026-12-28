@@ -35,11 +35,19 @@ Numerics:
     - Positivity guard: a step that gives h < 0 is repeated with dt/2 (counted as
       "halvings"). Any negative depth left after that is set to 0 and counted as "clip".
 
-Boundary conditions: each side ('west', 'east', 'south', 'north') is 'wall'
-(reflective, zero normal flux) or 'open' (zero gradient of h, u, v; the bed slope
-continues into the ghost cell, so a uniform flow leaves without a backwater).
+Boundary conditions: each side ('west', 'east', 'south', 'north') is
+    'wall'    reflective, zero normal flux.
+    'open'    zero gradient of h, u, v; the bed slope continues into the ghost cell, so a
+              uniform flow leaves without a backwater. Use it only where the bed falls out
+              of the domain: where the bed rises, the ghost water level is higher than the
+              edge cell, and water flows in without limit (found on the Kaohsiung box:
+              1.8e7 m^3 in 1 h).
+    'outflow' the ghost cell copies h and the bed of the edge cell (flat ghost bed) and
+              keeps the normal velocity only if it points out. Water leaves freely; a still
+              edge cell gives no flux. Use it for a box edge that cuts through a city.
 
 Point inflow: a mass source in chosen cells, Q [m^3/s], with zero momentum.
+Forced level ("stage"): chosen cells get a prescribed water level after each step (tide).
 
 Usage (smoke test: a 1D dam break on 200 cells):
     python swe2d.py
@@ -58,19 +66,29 @@ H_DRY = 1e-6          # [m] below this depth the velocity is set to zero
 SIDES = ("west", "east", "south", "north")
 
 
+def _side_codes(bc):
+    """Side codes for the Numba kernel: wall 1.0, open 0.0, outflow 2.0."""
+    code = {"wall": 1.0, "open": 0.0, "outflow": 2.0}
+    return np.array([code[bc[s]] for s in SIDES])
+
+
 def _pad(a, bc, flip_x=False, flip_y=False):
-    """Add one ghost cell on each side. Walls mirror the state and flip the normal momentum."""
+    """Add one ghost cell on each side (copy of the edge cell).
+
+    flip_x / flip_y: a is the normal velocity of the x / y sides. Walls flip it.
+    Outflow sides keep it only if it points out of the domain.
+    """
     p = np.pad(a, 1, mode="edge")
+    sides = []
     if flip_x:
-        if bc["west"] == "wall":
-            p[:, 0] = -p[:, 0]
-        if bc["east"] == "wall":
-            p[:, -1] = -p[:, -1]
+        sides += [("west", (slice(None), 0), -1.0), ("east", (slice(None), -1), 1.0)]
     if flip_y:
-        if bc["south"] == "wall":
-            p[0, :] = -p[0, :]
-        if bc["north"] == "wall":
-            p[-1, :] = -p[-1, :]
+        sides += [("south", (0, slice(None)), -1.0), ("north", (-1, slice(None)), 1.0)]
+    for name, idx, outward in sides:
+        if bc[name] == "wall":
+            p[idx] = -p[idx]
+        elif bc[name] == "outflow":
+            p[idx] = np.where(p[idx] * outward > 0.0, p[idx], 0.0)
     return p
 
 
@@ -148,9 +166,12 @@ def _boundary_slopes(d, axis, bc, sign):
     mirror of the cell face value: ghost slope = -sign * (slope of cell 0). sign = -1 for
     the normal velocity (which the mirror flips), +1 for all other quantities.
     Open: the ghost continues the interior linearly: ghost slope = slope of cell 0.
+    Outflow: the ghost state is constant: ghost slope = 0.
     Without this, the open face sees a false bed step of S dx / 2 (found in gate 2b).
     """
     def ghost(edge):
+        if bc[edge] == "outflow":
+            return 0.0                    # constant ghost state
         return -sign if bc[edge] == "wall" else 1.0
 
     if axis == 1:
@@ -212,7 +233,7 @@ def _rhs(h, hu, hv, zp, dx, dy, bc, order, backend="numpy"):
     vp = _pad(_velocity(h, hv), bc, flip_y=True)
     if backend == "numba":
         from swe2d_numba import rhs_kernel
-        walls = np.array([1.0 if bc[s] == "wall" else 0.0 for s in SIDES])
+        walls = _side_codes(bc)
         return rhs_kernel(hp, zp, up, vp, float(dx), float(dy), int(order), walls)
     (Fh, Fn, Ft), (hls, hrs, hl, hr, zl, zr) = _face_fluxes(hp, zp, up, vp, 1, order, bc)
     (Gh, Gn, Gt), (kls, krs, kl, kr, yl, yr) = _face_fluxes(hp, zp, up, vp, 0, order, bc)
@@ -274,7 +295,7 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1, backend=
 
     if backend == "numba":
         from swe2d_numba import stage_kernel
-        walls = np.array([1.0 if bc[s] == "wall" else 0.0 for s in SIDES])
+        walls = _side_codes(bc)
         nn = float(n) if np.ndim(n) == 0 else None
         if nn is None:
             raise ValueError("backend='numba' needs a uniform Manning n")
@@ -319,7 +340,7 @@ def step(h, hu, hv, z, n, dx, dy, dt, bc, rain=0.0, infil=0.0, order=1, backend=
 
 def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow=None,
         cfl=None, dt_max=60.0, h_arrival=0.05, max_steps=10_000_000,
-        probes=None, probe_dt=60.0, order=2, backend="auto"):
+        probes=None, probe_dt=60.0, order=2, backend="auto", stage=None):
     """Integrate from t=0 to t_end.
 
     order:  2 (default) = linear reconstruction + Heun; 1 = first order + Euler.
@@ -330,6 +351,10 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
     inflow: point inflow, a function inflow(t) -> (cells, Q). cells is an index
             (tuple of arrays) into (ny, nx); Q [m^3/s] is shared equally by the cells.
             The water enters with zero momentum (a mass source, like a manhole).
+    stage:  forced water level, a function stage(t) -> (cells, level [m]). After each step
+            the water level in these cells is set to the level (h = max(level - z, 0)); the
+            velocity u = hu/h is kept. Use it for a tide or river level at the domain edge.
+            The volume that this adds or removes is counted as "stage".
     probes: cell indices (rows, cols) to record h and speed every probe_dt seconds.
             The record is taken at the end of the first step that reaches each time.
     Returns a dict with the final state, peak depth, arrival time and the volume budget.
@@ -343,7 +368,8 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
     z = np.asarray(z, dtype=float)
     cell = dx * dy
     v0 = cell * h.sum()
-    tot = {"rain": 0.0, "infil": 0.0, "boundary": 0.0, "clip": 0.0, "inflow": 0.0, "halvings": 0}
+    tot = {"rain": 0.0, "infil": 0.0, "boundary": 0.0, "clip": 0.0, "inflow": 0.0, "stage": 0.0,
+           "halvings": 0}
     h_max = h.copy()
     t_arr = np.where(h >= h_arrival, 0.0, np.inf)
     t, k, wall0 = 0.0, 0, time.perf_counter()
@@ -381,6 +407,13 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
             h[cells] += Q * dt / (cell * h[cells].size)
             tot["inflow"] += Q * dt
         t += dt
+        if stage is not None:
+            cells, level = stage(t)
+            h_old = h[cells]
+            h_set = np.maximum(level - z[cells], 0.0)
+            u_old, v_old = _velocity(h_old, hu[cells]), _velocity(h_old, hv[cells])
+            h[cells], hu[cells], hv[cells] = h_set, u_old * h_set, v_old * h_set
+            tot["stage"] += cell * float((h_set - h_old).sum())
         k += 1
         np.maximum(h_max, h, out=h_max)
         t_arr = np.where(np.isinf(t_arr) & (h >= h_arrival), t, t_arr)
@@ -388,7 +421,7 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
             record()
     wall = time.perf_counter() - wall0
     v_end = cell * h.sum()
-    expected = v0 + tot["rain"] + tot["inflow"] - tot["infil"] + tot["boundary"]
+    expected = v0 + tot["rain"] + tot["inflow"] - tot["infil"] + tot["boundary"] + tot["stage"]
     return {
         "h": h, "hu": hu, "hv": hv, "t": t, "steps": k,
         "h_max": h_max, "t_arrival": t_arr,
