@@ -38,7 +38,7 @@ Ghia 1982 基準資料 ──驗證──▶ 有限差分求解器（我們自�
 | Re=100，邊界權重 1（L-BFGS 5000 步） | **<!--m:results/metrics.json:pinn[tag=re100_w1].rel_L2-->9.4%** | <!--m:results/metrics.json:pinn[tag=re100_w1].mean_momentum_res-->6.8e-3 | <!--m:results/metrics.json:pinn[tag=re100_w1].final_loss-->4.7e-4 | <!--m:results/metrics.json:pinn[tag=re100_w1].wall_min-->34 分 |
 | Re=100，邊界權重 1（L-BFGS 1500 步，對照組） | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].rel_L2-->17.0% | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].mean_momentum_res-->1.0e-2 | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].final_loss-->2.1e-3 | <!--m:results/metrics.json:pinn[tag=re100_w1_lb1500].wall_min-->13 分 |
 | Re=100，邊界權重 10（L-BFGS 1500 步） | <!--m:results/metrics.json:pinn[tag=re100_w10].rel_L2-->16.7% | <!--m:results/metrics.json:pinn[tag=re100_w10].mean_momentum_res-->2.1e-2 | <!--m:results/metrics.json:pinn[tag=re100_w10].final_loss-->2.5e-3 | <!--m:results/metrics.json:pinn[tag=re100_w10].wall_min-->16 分 |
-| Re=1000，邊界權重 1（L-BFGS 1500 步） | **<!--m:results/metrics.json:pinn[tag=re1000_w1].rel_L2-->89%** | <!--m:results/metrics.json:pinn[tag=re1000_w1].mean_momentum_res-->7.9e-3 | <!--m:results/metrics.json:pinn[tag=re1000_w1].final_loss-->3.2e-3 | <!--m:results/metrics.json:pinn[tag=re1000_w1].wall_min-->15 分 |
+| Re=1000，邊界權重 1（L-BFGS 1500 步） | **<!--m:results/metrics.json:pinn[tag=re1000_w1].rel_L2-->89%** | <!--m:results/metrics.json:pinn[tag=re1000_w1].mean_momentum_res-->7.9e-3 | <!--m:results/metrics.json:pinn[tag=re1000_w1].final_loss-->3.3e-3 | <!--m:results/metrics.json:pinn[tag=re1000_w1].wall_min-->15 分 |
 
 ### 觀察（等你來解釋原因）
 1. **Re=100：形狀對了，強度錯了。** PINN 的中心線剖面形狀正確，但 v 的峰值被低估約 15%，等於整個主渦偏弱。最大誤差集中在上蓋的兩個角落。
