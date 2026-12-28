@@ -7,6 +7,9 @@ pytest
 # flood-sim fast backend (swe2d_numba.py); optional, tested with numba 0.68.1
 numba
 
+# flood-sim real catchment (catchment.py): raster reading and reprojection; tested with rasterio 1.5.2
+rasterio
+
 # flood-sim cross-check (anuga_check.py, verify_rain_slope.py --anuga); tested with anuga 4.2.0
 anuga
 
