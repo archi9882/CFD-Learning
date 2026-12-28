@@ -128,6 +128,7 @@ Last update: 2026-12-28
 - 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
 - 2026-12-28, Archi: new test files need no review. CODEOWNERS lists each existing test file by name.
 - 2026-12-28, Archi: a failed nightly run opens an issue and stops agent merges until it is fixed.
+- 2026-12-28, Archi: two solid rules are in `CLAUDE.md`. Use a script when a script can do a step. Write only relevant and necessary tests.
 
 - This repository holds code, results and portfolio text only.
   Short learning notes go in `notes/`. Long lessons stay in the claude.ai project.

@@ -13,6 +13,15 @@ Each project must show three things:
 Long learning notes and lessons stay in the claude.ai project "FLUID MECHANICS".
 This repository holds code, results, portfolio text and short notes in `notes/`.
 
+## Solid rules (Archi, 2026-12-28)
+
+These rules apply to every task.
+
+1. If a script can do a step, use a script. Do not do the step by hand.
+   This applies to steps for agents and to steps that you give to Archi.
+2. Write only tests that are relevant and necessary. Each test must check a
+   requirement of the change. Do not add tests only to increase their number.
+
 ## Handoff
 
 - Read `HANDOFF.md` before you start work.
