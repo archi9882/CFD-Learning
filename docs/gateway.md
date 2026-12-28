@@ -1,6 +1,7 @@
 # Merge gateway
 
-Agents merge their own pull requests. The gateway decides if a merge is allowed.
+Archi reviews and merges every pull request. Agents do not merge (decision, Archi, 2026-12-28).
+The gateway decides if a merge is allowed.
 GitHub runs the gateway, not the agent. An agent report "all tests pass" does not count.
 
 Full design: claude.ai doc "Agent 自動合併 gateway 規格" (2026-12-28).

@@ -95,4 +95,5 @@ Do not start the full `run_all.sh` without asking Archi. It is long.
 ## Git
 
 - Work on a branch. Do not push to `main` directly.
+- Do not merge pull requests. Archi reviews and merges every pull request.
 - Write short commit messages in the imperative mood. Example: "Add seed study to pinn-cavity".
