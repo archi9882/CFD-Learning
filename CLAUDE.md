@@ -59,6 +59,13 @@ bash projects/pinn-cavity/run_all.sh
 
 Do not start the full `run_all.sh` without asking Archi. It is long.
 
+## Data sources
+
+- Taiwan weather station data (CWA hourly and daily rain, and other station records):
+  search https://github.com/Raingel/historical_weather first. Archi approved it on 2026-12-28.
+  It is a third-party archive of CWA CODIS data. It has no license file.
+  Record the commit hash that you use. See `docs/data-sources.md`.
+
 ## Code conventions
 
 - Python 3. Use numpy and scipy for solvers. Use matplotlib with the `Agg` backend for figures.

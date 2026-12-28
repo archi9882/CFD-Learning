@@ -11,8 +11,8 @@ history.colife.org.tw was not used (expired certificate; Archi decided not to us
 
 | Need | Status | File |
 |---|---|---|
-| Hourly rain gauges | Found (third-party archive of CWA CODIS data) | `cwa_codis_hourly_github_raingel.csv` |
-| Flood sensor depth | Found (third-party snapshots of Civil IoT STA) | `flood_depth_kiang_box.csv` |
+| Hourly rain gauges | Found (third-party archive of CWA CODIS data; approved by Archi 2026-12-28) | `cwa_codis_hourly_github_raingel.csv` |
+| Flood sensor depth | Found (third-party snapshots of Civil IoT STA; cross-checked, see 2a) | `flood_depth_kiang_box.csv` |
 | Gridded rain | Substitutes: CMORPH CDR, ERA5 | `cmorph_cdr_8km30min_box.csv`, `era5_hourly_tp_box.csv` |
 | Tide, Kaohsiung Harbour | Not found. Only one check value (peak 136 cm, NCDR) | - |
 | Love River water level | Not found. Station names only (NCDR) | `station_metadata_sta.csv` (sensors in box, no river stage) |
@@ -56,6 +56,35 @@ history.colife.org.tw was not used (expired certificate; Archi decided not to us
   at Makadao Rd (RV1056). These agree.
 - Open question: 144 cm and 136 cm are very deep for street sensors. They can be real or sensor
   saturation. Not checked.
+
+## 2a. Cross-check of the flood depth data (2026-12-28)
+
+Archi cannot open the Civil IoT site. So I checked the kiang archive in two other ways.
+
+Check 1: the archive against the live Civil IoT API (script `scripts/compare_live.py`).
+- I took 224 kiang snapshots from 2026-12-27 to 2026-12-28. I took the live observations of the
+  same 24 datastreams from `sta.colife.org.tw` (2026-12-21T15:25Z to 2026-12-28T13:15Z).
+- Result printed by the script: 1071 matched (station, time) pairs, 0 value differences.
+- 164 snapshot values have no live match. Most are at 2026-12-27T04:00Z. Cause not checked.
+- Limit: all 1071 matched values are 0 (dry weather). So the check confirms the station identity
+  and the time stamps. It does not test wet values.
+
+Check 2: peak depths against NCDR 113年凱米颱風災情彙整報告, table 3.1.6.1
+("愛河流域淹水感測站淹水深度超過 50 公分列表"). I read the table as text through a web reader.
+The rows are split in the text, so the pairing of sensor and depth is my reading, not certain.
+- Gushan list (NCDR): 58, 84, 60, 52, 52, 124 cm. Kiang peaks: RV1049 58.0, RV1056 84.5,
+  FL0069 60.3, FL0081 52.5, FL0074 52.1, FL0026 124.0. All six agree to the whole cm.
+- Sanmin list (NCDR): 57, 54, 144, 94, 70, 70, 134, 61 cm. Kiang peaks: FL0002 144.0,
+  RV1050 70.6, RV1053 70.2 (or RV1058 69.6). These agree.
+- FL0003 (民族巷1之1號): kiang 136.0 cm. NCDR table may give 134 cm; the NCDR text says
+  "最大淹水深度高達 140 公分" for 民族巷. This 2 cm difference is not resolved.
+- The NCDR values 57, 54, 94 and 61 have no partner in my box list. Guess: those sensors are
+  outside the box. Test: the NCDR station names, from the PDF itself.
+- So the 144 cm at FL0002 is a real reported value, not an archive error. It can still be sensor
+  saturation or a local low point. Not checked.
+
+Check 3: timing. Most sensor peaks are at 02-04 UTC on 07-25 (10-12 local). The gauge peak at
+C0V700 and C0V490 is in the hour that ends at 10:00 local. This is consistent.
 
 ## 3. Gridded rain (substitutes)
 

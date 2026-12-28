@@ -62,8 +62,9 @@ Last update: 2026-12-23
 
 ## Open questions
 
-- Flood simulator: confirm the third-party rain and flood data against official copies
-  (CWA CODIS, history.colife.org.tw). Confirm the hour-ending convention of the rain data.
+- Flood simulator: confirm the hour-ending convention of the Raingel rain data (CWA CODIS).
+- Flood simulator: the kiang flood data matches the live Civil IoT API and NCDR table 3.1.6.1
+  (see DATA_SOURCES.md). Open: FL0003 gives 136 cm, NCDR may give 134 cm. Not resolved.
 - Flood simulator: tide boundary at the Love River mouth. No time series yet.
 
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
@@ -81,6 +82,9 @@ Last update: 2026-12-23
   7.8e-4 m at wet/dry fronts in Test 6A. Probably not important for planners.
 
 ## Key decisions
+
+- Weather station data: search Raingel/historical_weather first (Archi, 2026-12-28).
+  See `docs/data-sources.md`.
 
 - This repository holds code, results and portfolio text only.
   Short learning notes go in `notes/`. Long lessons stay in the claude.ai project.
