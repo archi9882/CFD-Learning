@@ -334,6 +334,8 @@ The verification chain caught each of these. Each one gave a plausible result be
 | `ea_tests.py` | Gate 2d EA Tests 2 and 4 (downloads the data to `data/`, not committed) |
 | `ea_dambreak.py` | Gate 2e EA Tests 5, 6A, 6B and the Froude similarity check |
 | `catchment.py` | Step 3 bed: crop of the MOI DTM, depression and edge checks |
+| `event.py` | Step 3 events: bed conditioning, rain field, sea level, Gaemi run and comparison |
 | `metrics.py` | Peak depth error, CSI, arrival and peak time |
+| `test_metrics.py` | Tests for the metrics and the bed conditioning |
 | `events/kaemi/` | Gaemi rain and sensor data, with DATA_SOURCES.md |
 | `run_all.sh` | Runs everything, about 1.5 hours with Numba on 4 cores |
