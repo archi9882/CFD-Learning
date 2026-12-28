@@ -6,10 +6,13 @@ name: gateway
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 jobs:
   gate-a-hygiene:
@@ -55,3 +58,28 @@ jobs:
           python-version: "3.12"
       - name: README numbers agree with results files
         run: python gateway/check_numbers.py origin/${{ github.base_ref || 'main' }}
+
+  gate-full-run-clear:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No open full-run failure, or this PR is a fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          open=$(gh issue list --label full-run-failure --state open --json number -q 'map(.number) | join(" ")')
+          if [ -z "$open" ]; then echo "No open full-run failure."; exit 0; fi
+          echo "Open full-run failure issue(s): $open"
+          case " $LABELS " in
+            *" full-run-fix "*) ;;
+            *) echo "::error::Merges are stopped until the full run passes. Fix PRs need the label full-run-fix."; exit 1 ;;
+          esac
+          outside=$(git diff --name-only "origin/${{ github.base_ref || 'main' }}...HEAD" | grep -v -E '^(projects/|HANDOFF\.md$)' || true)
+          if [ -n "$outside" ]; then
+            echo "::error::A full-run-fix PR may change files under projects/ and HANDOFF.md only. Outside: $outside"
+            exit 1
+          fi
+          echo "Fix PR: allowed."
