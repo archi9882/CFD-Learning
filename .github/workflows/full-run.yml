@@ -1,0 +1,82 @@
+# Full run (gate D). It runs the long scripts and compares the results with the golden
+# values in projects/*/golden/golden.json. It does not block a pull request directly.
+# When it fails on main, it opens an issue with the label full-run-failure.
+# While that issue is open, the gateway job gate-full-run-clear blocks merges.
+# When a later run passes, it closes the issue. See docs/gateway.md.
+#
+# pinn-cavity is not in the full run. Gate B already checks its FD solver on every PR, and
+# the PINN results have one seed only, so no tolerance can be set for them yet.
+name: full-run
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "projects/**/*.py"
+      - "projects/**/run_all.sh"
+      - "projects/*/golden/**"
+      - "requirements.txt"
+      - "gateway/check_golden.py"
+      - ".github/workflows/full-run.yml"
+  schedule:
+    - cron: "0 18 * * 0"   # Monday 02:00 Taipei time: catches drift of unpinned packages
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/full-run.yml"
+      - "gateway/check_golden.py"
+      - "projects/*/golden/**"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: full-run-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flood-sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install numpy scipy matplotlib numba pytest anuga
+      - name: Run every script of the project
+        run: bash projects/flood-sim/run_all.sh 2>&1 | tee full-run.log
+      - name: Compare with golden values
+        if: always()
+        run: python gateway/check_golden.py --report golden-report.md flood-sim
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-run-flood-sim
+          path: |
+            full-run.log
+            golden-report.md
+            projects/flood-sim/results/*.json
+      - name: Open or update the failure issue
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create full-run-failure --color B60205 --force \
+            --description "The full run failed. Agents may not merge until it is fixed."
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          [ -f golden-report.md ] || echo "The run stopped before the golden check." > golden-report.md
+          body="$(printf 'Full run failed on %s.\n\nRun: %s\n\n%s\n\nFix: open a PR with the label full-run-fix. It may change files under projects/ only.' "${{ github.sha }}" "$url" "$(cat golden-report.md)")"
+          n=$(gh issue list --label full-run-failure --state open --json number -q '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body";
+          else gh issue create --title "Full run failed" --label full-run-failure --body "$body"; fi
+      - name: Close the failure issue
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label full-run-failure --state open --json number -q '.[].number'); do
+            gh issue close "$n" --comment "Full run passed on ${{ github.sha }}."
+          done
