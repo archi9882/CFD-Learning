@@ -5,6 +5,10 @@ The gate fails when one of these rules is broken:
   2. A changed Python file does not start with a docstring.
   3. The pull request does not change HANDOFF.md.
   4. The pull request changes more than 800 lines of text (binary files do not count).
+     Data tables do not count either: a .csv file inside an "events" folder (measured input
+     and validation data, for example projects/flood-sim/events/kaemi/). Rule 1 still limits
+     their size. Reason: a data file is checked by its source record (DATA_SOURCES.md), not
+     by line review, and one event file can have more than 10000 lines.
 
 The gate also prints warnings. A warning does not fail the gate.
   - A README line has a percentage or a number in scientific notation without a
@@ -48,12 +52,18 @@ def has_docstring(path):
     return stripped.startswith('"""') or stripped.startswith("'''")
 
 
+def is_data_file(path):
+    """True for a data table that rule 4 does not count: a .csv file inside an 'events' folder."""
+    parts = path.replace("\\", "/").split("/")
+    return path.lower().endswith(".csv") and "events" in parts[:-1]
+
+
 def text_lines_changed(base):
-    """Sum of added and deleted lines. git prints '-' for binary files."""
+    """Sum of added and deleted lines. git prints '-' for binary files. Data files do not count."""
     total = 0
     for line in git("diff", "--numstat", "--no-renames", f"{base}...HEAD").splitlines():
-        added, deleted, _ = line.split("\t", 2)
-        if added != "-":
+        added, deleted, path = line.split("\t", 2)
+        if added != "-" and not is_data_file(path):
             total += int(added) + int(deleted)
     return total
 

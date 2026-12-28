@@ -120,3 +120,6 @@ Last update: 2026-12-28 (gateway PR 3)
   They compare scenarios, for example with and without a detention pond.
   So version 1 must show two scenarios side by side and a depth difference map.
   Emergency responders are the candidate user for version 2. Only they need fast answers, so an FNO waits until then.
+- Gateway rule 4 (800 changed lines): a .csv file inside an `events/` folder does not count
+  (decided by Archi, 2026-12-28). Measured event data is checked by its DATA_SOURCES.md, and one
+  file can have more than 10000 lines. The 5 MB limit still applies.
