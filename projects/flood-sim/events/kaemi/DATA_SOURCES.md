@@ -4,18 +4,61 @@ Study box: TWD97 TM2 (EPSG:3826) x 176000-180980, y 2502000-2506980.
 In WGS84 this is about lon 120.280-120.3285, lat 22.6165-22.6615.
 All times in the CSV files are UTC. Local time is UTC+8.
 
-Collected: 2026-12-23. No TLS check was bypassed.
-history.colife.org.tw was not used (expired certificate; Archi decided not to use it).
+Collected: 2026-12-23. Official files added: 2026-12-28.
+
+On 2026-12-28 Archi decided to get the official files from history.colife.org.tw.
+Its TLS certificate expired on 2026-11-21. The download used `scripts/colife_history.py
+--pin-expired-cert`. It accepts only the one known Sectigo certificate
+(SHA-256 A024490C...6DD6) and refuses every other certificate. No other TLS check was bypassed.
 
 ## Summary
 
 | Need | Status | File |
 |---|---|---|
-| Hourly rain gauges | Found (third-party archive of CWA CODIS data; approved by Archi 2026-12-28) | `cwa_codis_hourly_github_raingel.csv` |
-| Flood sensor depth | Found (third-party snapshots of Civil IoT STA; cross-checked, see 2a) | `flood_depth_kiang_box.csv` |
+| Rain gauges, 10 min (primary) | Found, official (CWA via Civil IoT history) | `cwa_rain10min_colife_official.csv` |
+| Flood sensor depth (primary) | Found, official (Civil IoT history) | `flood_depth_colife_official_box.csv` |
+| Hourly rain gauges (cross-check) | Third-party archive of CWA CODIS data; approved by Archi 2026-12-28 | `cwa_codis_hourly_github_raingel.csv` |
+| Flood sensor depth (cross-check) | Third-party snapshots of Civil IoT STA | `flood_depth_kiang_box.csv` |
 | Gridded rain | Substitutes: CMORPH CDR, ERA5 | `cmorph_cdr_8km30min_box.csv`, `era5_hourly_tp_box.csv` |
 | Tide, Kaohsiung Harbour | Not found. Only one check value (peak 136 cm, NCDR) | - |
 | Love River water level | Not found. Station names only (NCDR) | `station_metadata_sta.csv` (sensors in box, no river stage) |
+
+## 0. Official files from history.colife.org.tw (primary data)
+
+Source: https://history.colife.org.tw/ (Civil IoT history data service, NCHC).
+License: Open Government Data License, version 1.0.
+
+Flood depth
+- File in the archive: `/水資源/水利署（與縣市政府合建）_淹水感測器/2024.tgz` (578975292 bytes).
+  Daily zips 20240721 to 20240728. Station list: `station_水利署（與縣市政府合建）_淹水感測器.csv`.
+- Output: `flood_depth_colife_official_box.csv`. 21 stations (16 in the box), 4386 records,
+  local 2024-07-21 00:00 to 2024-07-28 23:59.
+- The time stamp in the files is local time (UTC+8). Proof: with this reading, all 3593 kiang
+  records match an official record with the same value. With a UTC reading, only 2650 match
+  and 121 values differ (`scripts/compare_kiang.py`).
+- Inside the kiang time window there are 3592 official records. Kiang misses only 4 of them.
+- All 21 peak depths are the same in both sources (for example FL0002 144.0 cm at
+  2024-07-25 11:59:03 local). So the kiang archive is a near-complete copy.
+
+Rain
+- Files in the archive: `/氣象/中央氣象署_雨量站/202407/rain_20240721.zip` to `rain_20240728.zip`.
+  Columns include Past10Min and Past1hr. The time column is `DateTime` until 07-25 and
+  `phenomenonTime` from 07-26; the format is the same.
+- Output: `cwa_rain10min_colife_official.csv`. The same 14 stations as the Raingel file.
+  1142 records for each station, every 10 min.
+- Check against Raingel (`scripts/extract_rain.py`): Past1hr at HH:00 equals the Raingel value at
+  HH:00 for 1992 of 1993 hours. One hour differs (467441, 2024-07-22 04:00 local: official 0.5 mm,
+  Raingel 0.0 mm). So the Raingel value is the rain in the hour that ends at the time stamp.
+  This confirms the assumption in section 1.
+- The sums of Past10Min from 07-23 00:10 to 07-27 00:00 local are equal to the Raingel totals:
+  C0V700 625.0 mm, C0V490 620.0 mm, C0V690 439.0 mm, 467441 789.5 mm.
+  Each station has 573 of 576 records in that window.
+- Max 10-min rain: C0V700 17.5 mm, C0V490 18.0 mm, C0V690 11.5 mm, 467441 26.5 mm.
+
+Not in the archive
+- No regional drainage or river water level station of the archive is within 3 km of the box.
+  So the Love River stage is still missing.
+- The archive has no tide data in the weather or water folders that I listed.
 
 ## 1. Hourly rain gauges
 

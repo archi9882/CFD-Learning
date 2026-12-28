@@ -42,8 +42,9 @@ Last update: 2026-12-23
 
 - Flood simulator, step 3 data (Typhoon Gaemi, Sanmin / Love River box) is in
   `projects/flood-sim/events/kaemi/`. See `DATA_SOURCES.md` there.
-  - Found: hourly rain at 14 CWA gauges (2 inside the box) and 10-min flood depth at 16 sensors
-    inside the box. Both come from third-party GitHub archives of official data.
+  - Primary (official, history.colife.org.tw, 2026-12-28): 10-min CWA rain at 14 gauges
+    (2 inside the box) and flood depth at 16 sensors inside the box.
+  - The third-party archives (Raingel, kiang) match the official files. Kept as cross-checks.
   - Substitutes: CMORPH CDR and ERA5 gridded rain (about half and three quarters of the gauge total).
   - Missing: Kaohsiung tide and Love River stage time series. Only NCDR check values exist.
 
@@ -62,9 +63,7 @@ Last update: 2026-12-23
 
 ## Open questions
 
-- Flood simulator: confirm the hour-ending convention of the Raingel rain data (CWA CODIS).
-- Flood simulator: the kiang flood data matches the live Civil IoT API and NCDR table 3.1.6.1
-  (see DATA_SOURCES.md). Open: FL0003 gives 136 cm, NCDR may give 134 cm. Not resolved.
+- Flood simulator: FL0003 peak is 136 cm in the official file. NCDR table may give 134 cm. Not resolved.
 - Flood simulator: tide boundary at the Love River mouth. No time series yet.
 
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
