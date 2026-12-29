@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (gateway: line limit removed)
+Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
 
 ## Current progress
 
@@ -106,7 +106,8 @@ Last update: 2026-12-29 (gateway: line limit removed)
   - Found: the sink also drained the river channel (sink 1.134e7 m^3 > rain 1.101e7 m^3 at
     64.5 mm/h; the tidal cells refilled it). Fixed 2026-12-29: no sink in the channel and
     carved cells. All 10 min runs with a sink ran again; metrics changed by 0.00-0.02 m in peak
-    bias (64.5 mm/h centre cell: 3 hits instead of 2). The hourly runs are from before the fix.
+    bias (64.5 mm/h centre cell: 3 hits instead of 2). The two hourly cross-check runs with a sink
+    also ran again: peak bias changed by 0.00-0.02 m (street -0.18 and -0.12 m).
   - `bridges.py`: the 114 carve cells against 254 OSM ways (bridges, waterways). 48 bridge,
     49 narrow waterway, 3 culvert, 2 weir/dam, 12 none. The rerun without the 14 suspect cells
     is `gaemi_tide0.6_sewer20_r10_osmcarve`.
