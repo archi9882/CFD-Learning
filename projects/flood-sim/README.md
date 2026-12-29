@@ -326,8 +326,8 @@ Two model values are compared with each sensor:
 
 Main runs: official 10 min rain, 20 h from 2024-07-24 12:00 UTC. The tag gives the sea level [m]
 and the sewer sink [mm/h]; `_r10` = 10 min rain. The sink acts only outside the river channel
-(fix of 2026-12-29; the runs with a sink were run again). The hourly cross-check runs below
-are from before this fix.
+(fix of 2026-12-29). All runs with a sink, the hourly cross-check runs included, were run
+again after this fix.
 
 Model value **street level**:
 
@@ -354,8 +354,8 @@ Street level:
 |---|---|---|---|---|---|---|---|---|---|
 | gaemi_v1_30h_nodiag | 0.27 | 0.31 | 0.35 | 14/0/2 | 0.88 | -6.4 | 0.3 | -3.5e-07 | 65 |
 | gaemi_tide0.6_sewer0 | 0.21 | 0.30 | 0.35 | 14/0/2 | 0.88 | -6.4 | 0.3 | -1.7e-08 | 40 |
-| gaemi_tide0.6_sewer20 | -0.18 | 0.26 | 0.39 | 13/1/2 | 0.81 | 0.3 | 1.1 | 3.7e-09 | 23 |
-| gaemi_tide1.36_sewer20 | -0.13 | 0.25 | 0.38 | 13/1/2 | 0.81 | 0.3 | 1.3 | -6.8e-08 | 28 |
+| gaemi_tide0.6_sewer20 | -0.18 | 0.25 | 0.39 | 13/1/2 | 0.81 | 0.3 | 1.1 | 2.2e-07 | 24 |
+| gaemi_tide1.36_sewer20 | -0.12 | 0.25 | 0.38 | 13/1/2 | 0.81 | 0.3 | 1.3 | 7.1e-08 | 28 |
 
 Centre cell:
 
@@ -363,8 +363,8 @@ Centre cell:
 |---|---|---|---|---|---|---|---|---|---|
 | gaemi_v1_30h_nodiag | 0.50 | 0.50 | 0.89 | 14/0/1 | 0.93 | -7.8 | 0.3 | -3.5e-07 | 65 |
 | gaemi_tide0.6_sewer0 | 0.44 | 0.44 | 0.68 | 14/0/1 | 0.93 | -7.5 | 0.3 | -1.7e-08 | 40 |
-| gaemi_tide0.6_sewer20 | 0.01 | 0.21 | 0.32 | 13/1/1 | 0.87 | 0.3 | 1.0 | 3.7e-09 | 23 |
-| gaemi_tide1.36_sewer20 | 0.10 | 0.23 | 0.40 | 14/0/1 | 0.93 | -0.6 | 1.2 | -6.8e-08 | 28 |
+| gaemi_tide0.6_sewer20 | 0.03 | 0.22 | 0.34 | 13/1/1 | 0.87 | 0.2 | 1.0 | 2.2e-07 | 24 |
+| gaemi_tide1.36_sewer20 | 0.11 | 0.23 | 0.41 | 14/0/1 | 0.93 | -0.6 | 1.2 | 7.1e-08 | 28 |
 
 Wall time: Numba, 4 cores, 250 x 250 cells; other runs shared the CPU part of the time.
 Flooded area (peak depth > 0.10 m, 10 min rain): 13.3 km^2 without sink, 10.3 km^2 with the
