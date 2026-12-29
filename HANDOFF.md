@@ -124,6 +124,10 @@ Last update: 2026-12-30 (data for the calibration and validation events)
   (`EVENTS.md`, `events.json`, `build_events.py`). 7 new events next to Gaemi: 1 calibration
   (2025-07-06) and 6 validation events. Archi chose these defaults on 2026-12-29.
   The 10 min rain agrees with the CODIS hourly archive within 1 mm in every event hour.
+- Calibration (2026-12-30, PR 32): plan and pass criteria fixed before the runs in
+  `projects/flood-sim/CALVAL_PLAN.md` (Archi must confirm the criteria). Grid 10-40 mm/h on Gaemi
+  and 2025-07-06: q_s = 15 mm/h (pooled street-level peak MAE 0.210 m). Gaemi alone 15 mm/h,
+  2025-07-06 alone 40 mm/h: the constant sink fails the stationarity check.
 
 ## Next steps
 
