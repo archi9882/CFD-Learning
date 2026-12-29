@@ -169,6 +169,21 @@ C0V700 and C0V490 is in the hour that ends at 10:00 local. This is consistent.
   for an astronomical tide prediction (no surge).
 - Status: still missing. The constant sea level stays.
 
+### Tide statistics of 2026-12-29 (official, no time series)
+
+- File: `cwa_tide_stats_1486.json`, from `python tools/cwa.py tide-stats 1486 <out>`
+  (CWA open data C-B0052-001, 海象氣候統計; file sent 2026-03-11). Station 1486 高雄潮位站,
+  lat 22.61, lon 120.29, datum TWVD2001 (the same datum as the DTM).
+- July 2024: highest high water 1.340 m, mean high water 0.884 m, mean tide level 0.466 m,
+  mean low water 0.132 m, mean tidal range 0.751 m, highest astronomical tide 1.087 m.
+- 1.340 m is also the highest July value of 2006-2025. So the NCDR "136 cm" peak is most
+  likely this value in TWVD2001. The model runs with 1.36 m are 0.02 m above it.
+- The surge at the peak was at least 1.340 - 1.087 = 0.25 m, if the peak came at the highest
+  astronomical tide of the month. This is a lower bound, not a measured surge.
+- CODIS has no tide series for the public: its API returns an empty body for tide stations
+  (`tools/cwa.py` docstring). The Love River stage stays missing; Archi decided not to wait
+  for an official request (2026-12-29).
+
 ## 5. OpenStreetMap bridges and waterways
 
 - File: `osm_bridges_box.csv`. 254 ways (202 with a `bridge` tag, 52 with a `waterway` tag)
