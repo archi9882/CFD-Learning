@@ -41,7 +41,9 @@ Usage (from projects/flood-sim/):
                                           # Typhoon Gaemi from t0 = 2024-07-24 12:00 UTC
                                           # defaults: 30 h, tide 0.6 m (assumed), no sewer,
                                           # official 10 min rain
-    python event.py plot <tag>            # redraw a Gaemi figure from results/
+    python event.py event <name> <sewer_mm_h> [tide_m]
+                                          # any event of events/events.json (10 min rain)
+    python event.py plot <tag>            # redraw an event figure from results/
     python event.py score <tag> ...       # compare a saved run with the sensors again
     python event.py table <tag> ...       # metrics table (Markdown) for the README
 """
@@ -342,6 +344,7 @@ def plot(out, zc, title, path, pts=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    win = lambda s: (s["t"] >= 0) & (s["t"] <= hours * 3600.0) & ~np.isnan(s["depth"])
     ext = [X0 / 1000, (X0 + catchment.N * DX) / 1000, Y0 / 1000, (Y0 + catchment.N * DX) / 1000]
     fig, ax = plt.subplots(1, 2, figsize=(12, 5))
     lo, hi = np.percentile(zc, [1, 99])
@@ -377,6 +380,12 @@ def _utc(s):
     return dtm.datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+def event_info(name):
+    """(data folder, t0, run hours) of an event in events/events.json (kaemi = Gaemi)."""
+    info = json.load(open("events/events.json", encoding="utf-8"))[name]
+    return f"events/{name}", _utc(info["t0_utc"]), info["hours"]
+
+
 def gaemi_rain(t0=GAEMI_T0):
     """Hourly gauge rain (CWA CODIS archive): {station: (x, y)} and {station: depths}."""
     from pyproj import Transformer
@@ -395,7 +404,7 @@ def gaemi_rain(t0=GAEMI_T0):
     return t_end[keep], {k: v[keep] for k, v in dep.items()}, st
 
 
-def gaemi_rain10(t0=GAEMI_T0):
+def gaemi_rain10(t0=GAEMI_T0, folder=GAEMI_DIR):
     """Official 10 min gauge rain (CWA via Civil IoT history): t_end, {station: mm}, {station: (x, y)}.
 
     past10min_mm at time_utc = rain in the 10 min that end there (the hourly check against the
@@ -403,7 +412,7 @@ def gaemi_rain10(t0=GAEMI_T0):
     """
     from pyproj import Transformer
     tr = Transformer.from_crs(4326, 3826, always_xy=True)
-    rows = list(csv.DictReader(open(f"{GAEMI_DIR}/cwa_rain10min_colife_official.csv", encoding="utf-8")))
+    rows = list(csv.DictReader(open(f"{folder}/cwa_rain10min_colife_official.csv", encoding="utf-8")))
     times = sorted({r["time_utc"] for r in rows})
     index = {t: k for k, t in enumerate(times)}
     t_end = np.array([(_utc(t) - t0).total_seconds() for t in times])
@@ -439,10 +448,10 @@ def dump_json(res):
     return text + (",\n" + ",\n".join(parts) if parts else "") + "\n}\n"
 
 
-def gaemi_sensors(t0=GAEMI_T0, source="official"):
+def gaemi_sensors(t0=GAEMI_T0, source="official", folder=GAEMI_DIR):
     """Flood sensor series inside the box: list of {name, label, x, y, t [s], depth [m]}."""
     out = {}
-    for r in csv.DictReader(open(f"{GAEMI_DIR}/{SENSOR_FILES[source]}", encoding="utf-8")):
+    for r in csv.DictReader(open(f"{folder}/{SENSOR_FILES[source]}", encoding="utf-8")):
         if r["in_box"] != "1":
             continue
         s = out.setdefault(r["station_code"], {"name": r["station_code"], "label": r["station_name"],
@@ -497,15 +506,21 @@ def level_series(sens, ph, owner, zc):
 def score(tag, sens=None, write=True):
     """Compare a saved run with the sensors (three model values per sensor). Updates the JSON."""
     import metrics
-    sens = sens or gaemi_sensors()
     d = np.load(f"results/event_{tag}.npz")
     res = json.load(open(f"results/event_{tag}.json"))
     hours = res["hours"]
+    if sens is None:
+        folder, t0, _ = event_info(res.get("event", "kaemi"))
+        sens = gaemi_sensors(t0, folder=folder)
     pt, ph, owner, zc = d["probe_t"], d["probe_h"], d["owner"], d["z_model"]
     centre, best = probe_series(sens, ph, owner)
     level = level_series(sens, ph, owner, zc)
-    obs = [{"name": s["name"], "t": s["t"][s["t"] <= hours * 3600.0],
-            "depth": s["depth"][s["t"] <= hours * 3600.0]} for s in sens]
+    # Sensor records inside the run window only. A sensor with no record there is left out:
+    # it carries no observation, so it must not count as "not flooded".
+    keep = [(s["t"] >= 0.0) & (s["t"] <= hours * 3600.0) & ~np.isnan(s["depth"]) for s in sens]
+    pairs = [(s, k) for s, k in zip(sens, keep) if k.any()]
+    sens = [s for s, _ in pairs]
+    obs = [{"name": s["name"], "t": s["t"][k], "depth": s["depth"][k]} for s, k in pairs]
     rows_c, sum_c = metrics.compare(obs, pt, centre)
     rows_b, sum_b = metrics.compare(obs, pt, best)
     rows_l, sum_l = metrics.compare(obs, pt, level)
@@ -522,7 +537,8 @@ def score(tag, sens=None, write=True):
     return res
 
 
-def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="10min", bed_opts=None):
+def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="10min", bed_opts=None,
+          event="kaemi"):
     """Typhoon Gaemi on the Kaohsiung box. t0 = 2024-07-24 12:00 UTC.
 
     rain_data: "10min" (official Civil IoT history files, the default) or "hourly"
@@ -531,19 +547,28 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
     The tide and the Love River level are not available (see events/kaemi/DATA_SOURCES.md).
     tide_m is a constant sea level [m TWVD2001] at the river mouth: an assumption.
     tide_m can also be the path of a CSV with columns time (ISO 8601) and level_m.
+
+    event: a name in events/events.json. Another event than "kaemi" takes its data folder and
+    t0 from there (10 min rain only); hours=None takes the run hours from there too.
     """
     hourly = rain_data == "hourly"
+    folder, t0, ev_hours = (GAEMI_DIR, GAEMI_T0, 20.0) if event == "kaemi" else event_info(event)
+    if hours is None:
+        hours = ev_hours
+    if hourly and event != "kaemi":
+        raise ValueError("hourly rain exists only for Gaemi")
     if isinstance(tide_m, str):
-        ts, cols = read_series(tide_m, GAEMI_T0)
+        ts, cols = read_series(tide_m, t0)
         tide, tide_name = tide_level(ts, cols["level_m"]), os.path.splitext(os.path.basename(tide_m))[0]
     else:
         tide, tide_name = (lambda t: tide_m), f"{tide_m:g}"
-    tag = tag or f"gaemi_tide{tide_name}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
+    name = "gaemi" if event == "kaemi" else event
+    tag = tag or f"{name}_tide{tide_name}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
     z = catchment.read_moi()
-    t_end, dep, st = gaemi_rain() if hourly else gaemi_rain10()
+    t_end, dep, st = gaemi_rain() if hourly else gaemi_rain10(t0, folder)
     period = 3600.0 if hourly else 600.0
     rain = rain_field(t_end, dep, st, period=period)
-    sens = gaemi_sensors()
+    sens = gaemi_sensors(t0, folder=folder)
     # Probe the 3 x 3 cells around each sensor.
     pj, pi, owner = [], [], []
     for s in sens:
@@ -558,7 +583,7 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
                              probes=probes, probe_dt=300.0, bed_opts=bed_opts)
     owner = np.array(owner)
     res = summary(out, info, {
-        "case": tag, "t0_utc": GAEMI_T0.isoformat(), "hours": hours, "tide_m_twvd2001_assumed": tide_m,
+        "case": tag, "event": event, "t0_utc": t0.isoformat(), "hours": hours, "tide_m_twvd2001_assumed": tide_m,
         "sewer_mm_h": sewer_mm_h, "manning_n": n,
         "rain_data": rain_data, "sensor_data": "official",
         "rain_box_mean_mm": res_rain_mm(rain, t_end, hours, period),
@@ -576,11 +601,13 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
 def replot(tag):
     """Draw the figure again from results/event_<tag>.npz and .json."""
     d = np.load(f"results/event_{tag}.npz")
-    hours = json.load(open(f"results/event_{tag}.json"))["hours"]
-    sens = gaemi_sensors()
+    res = json.load(open(f"results/event_{tag}.json"))
+    hours = res["hours"]
+    folder, t0, _ = event_info(res.get("event", "kaemi"))
+    sens = gaemi_sensors(t0, folder=folder)
     centre, best = probe_series(sens, d["probe_h"], d["owner"])
     level = level_series(sens, d["probe_h"], d["owner"], d["z_model"])
-    plot_gaemi(d["h_max"], d["z_model"], sens, d["probe_t"], centre, level, tag, hours)
+    plot_gaemi(d["h_max"], d["z_model"], sens, d["probe_t"], centre, level, tag, hours, t0)
 
 
 def table(tags, key="compare_street_level"):
@@ -599,10 +626,11 @@ def table(tags, key="compare_street_level"):
               f"{c['peak_time_s']['bias'] / 3600:.1f} | {r['mass_error_m3']:.1e} | {r['wall_time_s'] / 60:.0f} |")
 
 
-def plot_gaemi(h_max, zc, sens, pt, centre, best, tag, hours):
+def plot_gaemi(h_max, zc, sens, pt, centre, best, tag, hours, t0=GAEMI_T0):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    win = lambda s: (s["t"] >= 0) & (s["t"] <= hours * 3600.0) & ~np.isnan(s["depth"])
     ext = [X0 / 1000, (X0 + catchment.N * DX) / 1000, Y0 / 1000, (Y0 + catchment.N * DX) / 1000]
     fig = plt.figure(figsize=(15, 9))
     ax = fig.add_subplot(1, 2, 1)
@@ -612,14 +640,16 @@ def plot_gaemi(h_max, zc, sens, pt, centre, best, tag, hours):
                    extent=ext, vmin=0, vmax=1.5)
     fig.colorbar(im, ax=ax, label="model peak depth [m] (> 0.1 m)", shrink=0.7)
     for s in sens:
-        po = np.nanmax(s["depth"])
+        if not win(s).any():
+            continue
+        po = np.nanmax(s["depth"][win(s)])
         ax.scatter(s["x"] / 1000, s["y"] / 1000, c=[po], cmap="Reds", vmin=0, vmax=1.5,
                    edgecolors="k", s=50, zorder=3)
         ax.annotate(s["name"][-6:], (s["x"] / 1000, s["y"] / 1000), fontsize=6)
     ax.set_title(f"{tag}: model peak depth; dots = sensor peak (red scale)")
     ax.set_xlabel("TWD97 x [km]")
     ax.set_ylabel("TWD97 y [km]")
-    top = sorted(sens, key=lambda s: -np.nanmax(s["depth"]))[:8]
+    top = sorted([s for s in sens if win(s).any()], key=lambda s: -np.nanmax(s["depth"][win(s)]))[:8]
     pt = pt / 3600
     for k, s in enumerate(top):
         a = fig.add_subplot(4, 4, 3 + (k // 2) * 4 + k % 2)
@@ -631,7 +661,7 @@ def plot_gaemi(h_max, zc, sens, pt, centre, best, tag, hours):
         a.tick_params(labelsize=6)
         if k == 0:
             a.legend(fontsize=5)
-    fig.text(0.75, 0.02, "time [h after 2024-07-24 12:00 UTC]; depth [m]", ha="center", fontsize=8)
+    fig.text(0.75, 0.02, f"time [h after {t0:%Y-%m-%d %H:%M} UTC]; depth [m]", ha="center", fontsize=8)
     fig.tight_layout()
     os.makedirs("figures", exist_ok=True)
     fig.savefig(f"figures/14_event_{tag}.png", dpi=110)
@@ -651,6 +681,9 @@ if __name__ == "__main__":
         # python event.py gaemi [hours] [tide_m|tide.csv] [sewer_mm_h] [10min|hourly]
         a = [x if x.endswith(".csv") else float(x) for x in sys.argv[2:5]]
         gaemi(*a, rain_data=sys.argv[5] if len(sys.argv) > 5 else "10min")
+    elif sys.argv[1] == "event":
+        # python event.py event <name> <sewer_mm_h> [tide_m]   (hours from events/events.json)
+        gaemi(None, float(sys.argv[4]) if len(sys.argv) > 4 else 0.6, float(sys.argv[3]), event=sys.argv[2])
     elif sys.argv[1] == "plot":
         replot(sys.argv[2])
     elif sys.argv[1] == "score":
