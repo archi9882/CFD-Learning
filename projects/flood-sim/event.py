@@ -11,6 +11,9 @@ Model of the city (each item is a simplification that changes the result):
     - Sewers and pumps: not modelled as pipes. Option: a uniform loss rate I [mm/h] that removes
       at most I from each wet cell ("sewer capacity as a sink"). I = 0 means no sewers at all.
       The water that the sink removes never comes back (no surcharge, no outfall to the river).
+      The sink acts only outside the river network (channel and carved cells): sewers drain
+      streets into the river, not the river itself. (Before 2026-12-29 it acted everywhere, and
+      at 64.5 mm/h it removed more water than the rain gave; the tide cells refilled the river.)
       design_rate() gives an independent I from the design rule (rational method Q = C i A):
       the pipes carry C * i(t_c, T), with i from the Kaohsiung Horner formula
       i = A / (t + B)^c [mm/h, t in min] (NLMA storm sewer design guide 2020, table 3-4).
@@ -286,10 +289,12 @@ def simulate(z, rain, tide, t_end, n=0.03, sewer_mm_h=0.0, probes=None, probe_dt
     cells = tidal_cells(zc, wet)
     h0 = fill_from(zc, cells, tide(0.0))
     bc = {s: "outflow" for s in swe2d.SIDES}
+    sink = np.where(wet, 0.0, sewer_mm_h / 1000.0 / 3600.0)    # no sewer sink in the river
     out = swe2d.run(h0, 0 * h0, 0 * h0, zc, DX, DX, t_end, bc=bc, n=n, rain=rain,
-                    infil=sewer_mm_h / 1000.0 / 3600.0, probes=probes, probe_dt=probe_dt,
+                    infil=sink, probes=probes, probe_dt=probe_dt,
                     stage=lambda t: (cells, tide(t)), backend=backend, dt_max=10.0)
     info["tidal_cells"] = int(len(cells[0]))
+    info["sink_cells"] = int((~wet).sum())
     info["initial_volume_m3"] = float(h0.sum() * DX * DX)
     return out, zc, info
 

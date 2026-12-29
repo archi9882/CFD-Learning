@@ -101,3 +101,13 @@ def test_bridge_class_beats_waterway():
     cls, d, name = bridges.classify(lines, np.array([50.0, 50.0]), np.array([0.0, 200.0]))
     assert [bridges.CLASSES[c] for c in cls] == ["bridge", "none"]
     assert d[0] == 10.0 and name[0] == "primary b"
+
+
+def test_sewer_sink_leaves_the_river_alone():
+    # Requirement (2026-12-29 fix): sewers drain streets, not the river. With no rain, only the
+    # river holds water, so even a huge sink must remove nothing.
+    import catchment
+    z = catchment.read_moi()
+    out, zc, info = event.simulate(z, lambda t: 0.0, lambda t: 0.6, 60.0, sewer_mm_h=1e5)
+    assert out["volumes"]["infil"] == 0.0
+    assert info["initial_volume_m3"] > 0.0

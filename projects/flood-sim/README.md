@@ -325,23 +325,25 @@ Two model values are compared with each sensor:
 ### Results
 
 Main runs: official 10 min rain, 20 h from 2024-07-24 12:00 UTC. The tag gives the sea level [m]
-and the sewer sink [mm/h]; `_r10` = 10 min rain.
+and the sewer sink [mm/h]; `_r10` = 10 min rain. The sink acts only outside the river channel
+(fix of 2026-12-29; the runs with a sink were run again). The hourly cross-check runs below
+are from before this fix.
 
 Model value **street level**:
 
 | run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
 |---|---|---|---|---|---|---|---|---|---|
 | gaemi_tide0.6_sewer0_r10 | 0.22 | 0.30 | 0.34 | 14/0/2 | 0.88 | -6.8 | 0.2 | -9.1e-08 | 32 |
-| gaemi_tide0.6_sewer20_r10 | -0.16 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | 1.3e-07 | 18 |
-| gaemi_tide1.36_sewer20_r10 | -0.10 | 0.25 | 0.37 | 13/1/2 | 0.81 | -0.3 | 1.2 | 2.9e-07 | 23 |
+| gaemi_tide0.6_sewer20_r10 | -0.15 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | -1.6e-08 | 22 |
+| gaemi_tide1.36_sewer20_r10 | -0.10 | 0.25 | 0.37 | 13/1/2 | 0.81 | -0.3 | 1.2 | -1.3e-07 | 25 |
 
 Model value **centre cell**:
 
 | run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
 |---|---|---|---|---|---|---|---|---|---|
 | gaemi_tide0.6_sewer0_r10 | 0.45 | 0.45 | 0.70 | 14/0/1 | 0.93 | -7.4 | 0.2 | -9.1e-08 | 32 |
-| gaemi_tide0.6_sewer20_r10 | 0.05 | 0.22 | 0.36 | 13/1/1 | 0.87 | -0.4 | 0.8 | 1.3e-07 | 18 |
-| gaemi_tide1.36_sewer20_r10 | 0.13 | 0.23 | 0.42 | 14/0/1 | 0.93 | -1.2 | 1.1 | 2.9e-07 | 23 |
+| gaemi_tide0.6_sewer20_r10 | 0.07 | 0.23 | 0.38 | 13/1/1 | 0.87 | -0.5 | 0.8 | -1.6e-08 | 22 |
+| gaemi_tide1.36_sewer20_r10 | 0.14 | 0.24 | 0.43 | 14/0/1 | 0.93 | -1.2 | 1.1 | -1.3e-07 | 25 |
 
 Cross-check runs with the hourly rain (third-party CODIS copy; `gaemi_v1_30h_nodiag` is the
 first run: 30 h, before the 45-degree channel fix). Same sensors (official file).
@@ -397,13 +399,13 @@ Same set-up as the main runs (sea level 0.6 m, 10 min rain), street level:
 
 | run | peak bias [m] | peak MAE [m] | peak RMSE [m] | H/M/F | CSI | arrival bias [h] | peak time bias [h] | mass error [m^3] | wall [min] |
 |---|---|---|---|---|---|---|---|---|---|
-| gaemi_tide0.6_sewer20_r10 (fit) | -0.16 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | 1.3e-07 | 18 |
-| gaemi_tide0.6_sewer45.7_r10 (2 yr) | -0.42 | 0.42 | 0.53 | 10/4/0 | 0.71 | 1.8 | -0.4 | -1.1e-08 | 12 |
-| gaemi_tide0.6_sewer64.5_r10 (5 yr) | -0.55 | 0.55 | 0.66 | 1/13/0 | 0.07 | 0.8 | -2.1 | 1.7e-07 | 8 |
+| gaemi_tide0.6_sewer20_r10 (fit) | -0.15 | 0.25 | 0.39 | 13/1/2 | 0.81 | -0.3 | 0.9 | -1.6e-08 | 22 |
+| gaemi_tide0.6_sewer45.7_r10 (2 yr) | -0.42 | 0.42 | 0.53 | 10/4/0 | 0.71 | 1.8 | -0.4 | -1.9e-07 | 14 |
+| gaemi_tide0.6_sewer64.5_r10 (5 yr) | -0.55 | 0.55 | 0.66 | 1/13/0 | 0.07 | 0.8 | -2.1 | -9.2e-09 | 10 |
 
-Centre cell: 45.7 mm/h gives bias -0.34 m, H/M/F 12/2/0, CSI 0.86, arrival +2.0 h;
-64.5 mm/h gives -0.54 m, 2/12/0, CSI 0.14. Flooded area (> 0.10 m): 10.3 km^2 (20 mm/h),
-5.3 km^2 (45.7), 1.1 km^2 (64.5). The box-mean rain peaked at 84.3 mm/h (10 min) and
+Centre cell: 45.7 mm/h gives bias -0.34 m, H/M/F 12/2/0, CSI 0.86, arrival +1.9 h;
+64.5 mm/h gives -0.53 m, 3/11/0, CSI 0.21. Flooded area (> 0.10 m): 10.3 km^2 (20 mm/h),
+5.4 km^2 (45.7), 1.3 km^2 (64.5). The box-mean rain peaked at 84.3 mm/h (10 min) and
 69.5 mm/h (1 h mean).
 
 Result: **a sewer that works at its design capacity almost removes the flood.** With the 5 yr
@@ -420,10 +422,13 @@ Guesses for the gap, each with a test:
 - Not all planned pipes exist. The guide gives 669.83 km built in Kaohsiung up to 2019 but no
   rate for the box.
 
-A model error that this test showed: the sink removes water from every wet cell, also from the
-river channel. With 64.5 mm/h the sink removed 1.134e7 m^3 against 1.101e7 m^3 of rain, and the
-tidal cells added 2.6e5 m^3. So the sink also drains the river, and the sea refills it. This
-is not physical. Fix (open): apply the sink only outside the channel cells.
+A model error that this test showed, now fixed: the sink removed water from every wet cell,
+also from the river channel. With 64.5 mm/h the sink removed 1.134e7 m^3 against 1.101e7 m^3 of
+rain, and the tidal cells added 2.6e5 m^3. So the sink drained the river, and the sea refilled
+it. Fix (2026-12-29): the sink acts only outside the channel and carved cells (60982 of 62500
+cells). After the fix, at 64.5 mm/h: sink 1.074e7 m^3 (less than the rain), tidal cells
+8.4e3 m^3. The sensor metrics changed by 0.00 to 0.02 m in peak bias at 20 and 45.7 mm/h.
+At 64.5 mm/h the centre cell hits went from 2 to 3. The conclusion above does not change.
 
 ### Bridge cell check
 
@@ -447,8 +452,9 @@ Test of the 14 suspect cells (none + weir/dam): the run `gaemi_tide0.6_sewer20_r
 keeps them at the DTM level. One change against `gaemi_tide0.6_sewer20_r10`.
 
 Result: 100 carved cells instead of 114. Street level and centre cell metrics are the same to
-0.01 m (street level: bias -0.16 m, CSI 0.81, arrival -0.3 h). Only FL0002 changes: centre
-cell 2.686 m to 2.736 m. Flooded area 10.279 to 10.290 km^2. So the suspect cells do not
+0.01 m (street level: bias -0.16 m against -0.15 m, CSI 0.81, arrival -0.3 h). Only FL0002
+changes: centre cell 2.767 m to 2.808 m. Flooded area 10.327 to 10.337 km^2 (runs after the
+sink fix). So the suspect cells do not
 change the sensor comparison. I keep the 114-cell bed for the main runs, so that the earlier
 numbers stay comparable; the 12 cells stay an open question.
 
@@ -459,7 +465,7 @@ numbers stay comparable; the 12 cells stay an open question.
    The sensors stay dry until the rain exceeds about 20 mm/h (07-24 21:00 UTC onward) and drain
    within about 2 h after the peak. Before the hourly-rain sink run I predicted that a 20 mm/h
    sink would move the arrival close to the sensors. Result: arrival bias +0.3 h (hourly rain),
-   -0.3 to -0.4 h (10 min rain). The prediction held.
+   -0.3 to -0.5 h (10 min rain). The prediction held.
 2. **Rain resolution matters for a threshold.** The 10 min rain has short bursts above 20 mm/h
    that the hourly mean hides. A sink acts like a threshold on the intensity, so the bursts start
    the flooding earlier: the arrival bias moves from +0.3 h to -0.3 h. The totals are the same.
@@ -473,22 +479,25 @@ numbers stay comparable; the 12 cells stay an open question.
    the flood (see "Sewer design capacity"). So the fit says that the real system worked far
    below its design capacity during Gaemi. Why is open; the guesses are in that section.
 5. **Representativeness.** FL0002 stands on a street next to a 45-degree canal. The centre cell
-   is the canal: 2.69 m (10 min rain, sink) against 1.44 m measured; street level gives much
+   is the canal: 2.77 m (10 min rain, sink) against 1.44 m measured; street level gives much
    less. Neither value is right. The 20 m grid cannot resolve a street beside a canal.
 6. **What the model gets right.** With the sink, 13 of 14 flooded sensors are flooded in the
    model, the mean peak time is 0.8 to 0.9 h late, and the peak depth error is within 0.2 m at
    RV1050, RV1058, RV1053 and FL0003 (centre cell).
 7. **Sea level matters only near the river.** Sea level 1.36 m instead of 0.6 m raises the peak
-   by 0.10 to 0.13 m at 7 sensors near the river (RV1058, RV1052, RV1049, RV1053, RV1047, FL0075,
-   FL0039), by 0.27 m in the canal cell of FL0002, and by 0.00 to 0.06 m at the other 8 (centre
-   cell, 10 min rain). The flooded area grows from 10.3
-   to 10.5 km^2. So the missing tide series limits the riverside results most.
+   by 0.09 to 0.12 m at 7 sensors near the river (RV1058, RV1052, RV1049, RV1053, RV1047, FL0075,
+   FL0039), by 0.22 m in the canal cell of FL0002, and by 0.00 to 0.08 m at the other 8 (centre
+   cell, 10 min rain; runs after the sink fix). The flooded area grows from 10.3
+   to 10.6 km^2. So the missing tide series limits the riverside results most.
+   The CWA tide statistics (`events/kaemi/DATA_SOURCES.md`) give 1.340 m TWVD2001 as the
+   July 2024 maximum and 0.466 m as the July mean tide level. So 1.36 m is close to the peak,
+   and 0.6 m lies between the mean tide level and the mean high water (0.884 m).
 
 ### Step 3 limits
 
 - No tide series and no Love River stage. The sea level is a constant assumption.
 - No sewer network and no pumps. The sink is a uniform rate; it does not fill up or surcharge.
-  It also removes water from the river channel (see "Sewer design capacity").
+  It acts only outside the river channel, so it has no outfall: the water leaves the model.
 - The design sink uses my choices of T, C and t_c, not the Kaohsiung sewer plans.
 - The rain and sensor data are official files from the Civil IoT history service. Its TLS
   certificate had expired; the download accepted only the one pinned certificate (Archi's decision).
@@ -514,7 +523,7 @@ The verification chain caught each of these. Each one gave a plausible result be
 9. **Two more wrong guesses, on EA Test 2 point 5.** I guessed that the 20 m block mean lowers a sill, and later that the dry-depth threshold lets a film move. A point-sampled bed and H_DRY = 1 mm both left the arrival time almost unchanged. See gate 2d.
 10. **An open boundary that makes water (step 3).** The "open" side continues the bed slope into the ghost cell and copies the depth. Where the bed rises out of the box, the ghost water level is higher than the edge cell, so water flows in, and more water makes more inflow. The first 1 h synthetic run on the Kaohsiung box took in 1.8e7 m^3 through the edges against 1.0e6 m^3 of rain. The mass budget still closed, because the budget counts boundary flux. So mass conservation alone did not catch it; the size of the boundary term did. Fix: a new "outflow" side (flat ghost bed, outward velocity only). A test shows that "open" takes water in on a bowl and "outflow" does not.
 11. **Bridges as dams (step 3).** The LiDAR DTM keeps the Love River bridge decks (1.7 to 5.7 m) across a channel at about 0.1 m. In the model they cut the river into closed ponds. `event.py` finds the blocked reaches and opens a least-cost path through them (114 cells with the corner fix). The OSM check found that 12 of them are not near any bridge or waterway: the path cut through ground to join a low area to the river.
-12. **A sink that drains the river (step 3).** With the design sink, the sewer sink removed more water than the rain gave. The budget closed, so mass conservation did not catch it; the size of the sink term against the rain did. The sink acts on the river cells, and the tidal cells refill them.
+12. **A sink that drains the river (step 3).** With the design sink, the sewer sink removed more water than the rain gave. The budget closed, so mass conservation did not catch it; the size of the sink term against the rain did. The sink acted on the river cells, and the tidal cells refilled them. Fix: no sink in the channel cells.
 
 ## Limits and parts not verified
 
