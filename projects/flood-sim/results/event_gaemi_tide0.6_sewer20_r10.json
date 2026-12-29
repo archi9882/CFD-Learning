@@ -1,5 +1,6 @@
 {
  "case": "gaemi_tide0.6_sewer20_r10",
+ "event": "kaemi",
  "t0_utc": "2024-07-24T12:00:00+00:00",
  "hours": 20.0,
  "tide_m_twvd2001_assumed": 0.6,
@@ -26,9 +27,9 @@
  ],
  "sensors_in_box": 16,
  "steps": 159470,
- "wall_time_s": 1290.5433391699999,
+ "wall_time_s": 1341.1079715779997,
  "backend": "numba",
- "cell_updates_per_s": 7723006.812316816,
+ "cell_updates_per_s": 7431821.457501731,
  "rain_m3": 11012508.595660212,
  "sewer_sink_m3": 6818421.886387391,
  "boundary_m3": -1659078.2399674067,
