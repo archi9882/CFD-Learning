@@ -10,6 +10,9 @@ numba
 # flood-sim real catchment (catchment.py): raster reading and reprojection; tested with rasterio 1.5.2
 rasterio
 
+# flood-sim coordinates (event.py gauges, bridges.py OSM lines): lon/lat to TWD97; tested with pyproj 3.8.0
+pyproj
+
 # flood-sim cross-check (anuga_check.py, verify_rain_slope.py --anuga); tested with anuga 4.2.0
 anuga
 

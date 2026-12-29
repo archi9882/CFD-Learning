@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (flood-sim step 3: sewer design capacity)
+Last update: 2026-12-29 (flood-sim step 3: sewer design, bridge check)
 
 ## Current progress
 
@@ -105,6 +105,9 @@ Last update: 2026-12-29 (flood-sim step 3: sewer design capacity)
     layout, inlets, pumps: guesses in the README).
   - Found: the sink also drains the river channel (sink 1.134e7 m^3 > rain 1.101e7 m^3 at
     64.5 mm/h; the tidal cells refill it). Fix is open.
+  - `bridges.py`: the 114 carve cells against 254 OSM ways (bridges, waterways). 48 bridge,
+    49 narrow waterway, 3 culvert, 2 weir/dam, 12 none. The rerun without the 14 suspect cells
+    is `gaemi_tide0.6_sewer20_r10_osmcarve`.
   - Tide and Love River stage: still missing. The cloud cannot reach CODIS, opendata.cwa.gov.tw,
     isohe.ihmt.gov.tw or www.motc.gov.tw. Kaohsiung WRB has only real-time pages.
   - `gaemi()` accepts a tide CSV (columns time, level_m) in place of the constant sea level.
@@ -119,6 +122,7 @@ Last update: 2026-12-29 (flood-sim step 3: sewer design capacity)
    (Kaohsiung City Water Resources Bureau) for July 2024. Then replace the constant sea level.
 6. Flood simulator step 3: apply the sewer sink only outside the channel cells, then rerun
    the 20, 45.7 and 64.5 mm/h cases. Add an outfall backwater rule when the river stage exists.
+   Decide what to do with the 12 "none" carve cells (see the osmcarve run).
    Optional: run EA Test 2 at 5 m to confirm the point 5 grid trend.
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
@@ -131,6 +135,8 @@ Last update: 2026-12-29 (flood-sim step 3: sewer design capacity)
 
 - Why did the Kaohsiung sewers remove only about 20 mm/h during Gaemi, against 45.7-64.5 mm/h
   from the design rule? Needs the river stage at the outfalls and the pumping-station records.
+- What are the two low areas (45 and 10 cells, about lon 120.285, lat 22.647) that the carve
+  joins to the river? A detention pond would connect through a pipe; a pit would not.
 
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
 - How many seeds are necessary to show a real difference between the PINN settings?
