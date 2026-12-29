@@ -112,6 +112,11 @@ Last update: 2026-12-29 (flood-sim step 3: sewer design, bridge check)
     isohe.ihmt.gov.tw or www.motc.gov.tw. Kaohsiung WRB has only real-time pages.
   - `gaemi()` accepts a tide CSV (columns time, level_m) in place of the constant sea level.
 
+- Data tools (2026-12-29): `tools/cwa.py` (CODIS hourly weather, CODIS station list, CWA tide
+  statistics) and the list `docs/data_tools.md`. Read the list before a new data search.
+  Kaohsiung tide station 1486, July 2024 (TWVD2001): highest 1.340 m, mean tide level 0.466 m.
+  CODIS has no public tide series.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.

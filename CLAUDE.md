@@ -47,7 +47,7 @@ Archi uses this repository to learn. Teach from first principles.
 ## Repository layout
 
 - `projects/<name>/`: one self-contained project. It has `README.md`, `run_all.sh`, source files, `figures/` and `results/`.
-- `docs/`: reference lists.
+- `docs/`: reference lists. `docs/data_tools.md` lists the data download tools. Read it before you search for data.
 - `notes/`: short learning notes. See `notes/README.md`.
 - `HANDOFF.md`: the handoff file between sessions.
 - `requirements.txt`: packages for all projects.
