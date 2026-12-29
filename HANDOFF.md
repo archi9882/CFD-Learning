@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (data for the calibration and validation events)
+Last update: 2026-12-30 (calibration and validation of the sewer sink)
 
 ## Current progress
 
@@ -128,8 +128,16 @@ Last update: 2026-12-30 (data for the calibration and validation events)
   `projects/flood-sim/CALVAL_PLAN.md` (Archi must confirm the criteria). Grid 10-40 mm/h on Gaemi
   and 2025-07-06: q_s = 15 mm/h (pooled street-level peak MAE 0.210 m). Gaemi alone 15 mm/h,
   2025-07-06 alone 40 mm/h: the constant sink fails the stationarity check.
+- Validation (2026-12-30, PR 33): q_s fixed at 15 mm/h, six events. **Fails**: 0/3 flood events
+  and 0/3 no-flood events pass. The model floods 8 to 11 sensors in each no-flood event. Even the
+  calibration events have under half of their sensors within 0.10 m, so criterion P1 cannot pass
+  with this model. No parameter changed after the runs.
 
 ## Next steps
+
+0. Flood simulator: Archi confirms or changes the pass criteria in `CALVAL_PLAN.md`. Then add the
+   outfall backwater rule (step 6 below), calibrate again on Gaemi and 2025-07-06, and validate on
+   the same six events with a new plan file written before the runs.
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
