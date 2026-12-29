@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
+Last update: 2026-12-29 (event inventory for calibration and validation)
 
 ## Current progress
 
@@ -120,6 +120,12 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
   Kaohsiung tide station 1486, July 2024 (TWVD2001): highest 1.340 m, mean tide level 0.466 m.
   CODIS has no public tide series.
 
+- Event inventory (2026-12-29): `projects/flood-sim/events/inventory/`. 47 rain events 2019-2025
+  joined with the box flood sensors. Usable years 2023-06 to 2025-10. Only Gaemi and Krathon
+  (2024-09-30, 78.0 cm) are large floods. Proposal for Archi (not decided): calibrate on Gaemi and
+  2025-07-06; validate on Krathon, 2025-08-26, 2023-09-15 (flood) and 2023-06-04, 2024-07-07,
+  2024-11-15 (no flood). Report: https://claude.ai/artifact/1uWzQyyhUiEzJwh9RkzRzu
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -140,6 +146,9 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
 11. Add gate C markers to the flood-sim README.
 
 ## Open questions
+
+- Calibration and validation events: Archi decides from the event inventory proposal.
+  Does the sink rate fitted on 2025-07-06 match 20 mm/h? If not, the sink needs a backwater rule first.
 
 - Why did the Kaohsiung sewers remove only about 20 mm/h during Gaemi, against 45.7-64.5 mm/h
   from the design rule? Needs the river stage at the outfalls and the pumping-station records.
