@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (flood-sim step 3: sewer design, bridge check)
+Last update: 2026-12-29 (flood-sim: sewer sink only outside the river)
 
 ## Current progress
 
@@ -103,8 +103,10 @@ Last update: 2026-12-29 (flood-sim step 3: sewer design, bridge check)
     1.1 km^2. A sewer at design capacity removes most of the flood; the sensors say the real
     system removed about a third of that (20 mm/h fit). The gap is open (backwater, pipe
     layout, inlets, pumps: guesses in the README).
-  - Found: the sink also drains the river channel (sink 1.134e7 m^3 > rain 1.101e7 m^3 at
-    64.5 mm/h; the tidal cells refill it). Fix is open.
+  - Found: the sink also drained the river channel (sink 1.134e7 m^3 > rain 1.101e7 m^3 at
+    64.5 mm/h; the tidal cells refilled it). Fixed 2026-12-29: no sink in the channel and
+    carved cells. All 10 min runs with a sink ran again; metrics changed by 0.00-0.02 m in peak
+    bias (64.5 mm/h centre cell: 3 hits instead of 2). The hourly runs are from before the fix.
   - `bridges.py`: the 114 carve cells against 254 OSM ways (bridges, waterways). 48 bridge,
     49 narrow waterway, 3 culvert, 2 weir/dam, 12 none. The rerun without the 14 suspect cells
     is `gaemi_tide0.6_sewer20_r10_osmcarve`.
@@ -125,8 +127,8 @@ Last update: 2026-12-29 (flood-sim step 3: sewer design, bridge check)
 4. Start a seed study for the PINN runs. Each setting has one seed only.
 5. Flood simulator step 3: get the Kaohsiung tide series (CWA CODIS) and the Love River stage
    (Kaohsiung City Water Resources Bureau) for July 2024. Then replace the constant sea level.
-6. Flood simulator step 3: apply the sewer sink only outside the channel cells, then rerun
-   the 20, 45.7 and 64.5 mm/h cases. Add an outfall backwater rule when the river stage exists.
+6. Flood simulator step 3: add an outfall backwater rule to the sink (no sink when the river
+   level is above the outfall). The river stage is not available, so use the model river level.
    Decide what to do with the 12 "none" carve cells (see the osmcarve run).
    Optional: run EA Test 2 at 5 m to confirm the point 5 grid trend.
 7. Later: set up Docker for OpenFOAM and SU2 work.
