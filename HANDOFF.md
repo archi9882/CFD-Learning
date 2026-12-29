@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
+Last update: 2026-12-29 (generalisation roadmap for the flood simulator)
 
 ## Current progress
 
@@ -120,6 +120,14 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
   Kaohsiung tide station 1486, July 2024 (TWVD2001): highest 1.340 m, mean tide level 0.466 m.
   CODIS has no public tide series.
 
+- Generalisation roadmap (2026-12-29, plan only, no code change):
+  https://claude.ai/artifact/EHW8ZK831AyLQU6UDS6oac
+  The solver core is site-independent. 22 site-specific items are in catchment.py, event.py,
+  bridges.py and the data scripts. 6 of them are hidden physics assumptions, for example
+  "the sea is at the south or west edge" (event.py river_network and tidal_cells).
+  Four phases: site config files, data pipeline, repeatable calibration with uncertainty,
+  a second site with a blind run first.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -140,6 +148,11 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
 11. Add gate C markers to the flood-sim README.
 
 ## Open questions
+
+- Generalisation roadmap: Archi decides the order (refactor before calibration is proposed),
+  the config format (JSON, an exception to the "no config systems" rule), the calibration
+  parameters (sewer sink as a fraction alpha of the design capacity), the pass criteria and
+  the second site.
 
 - Why did the Kaohsiung sewers remove only about 20 mm/h during Gaemi, against 45.7-64.5 mm/h
   from the design rule? Needs the river stage at the outfalls and the pumping-station records.
