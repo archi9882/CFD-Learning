@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (flood-sim: sewer sink only outside the river)
+Last update: 2026-12-29 (gateway: line limit removed)
 
 ## Current progress
 
@@ -198,9 +198,10 @@ Last update: 2026-12-29 (flood-sim: sewer sink only outside the river)
   They compare scenarios, for example with and without a detention pond.
   So version 1 must show two scenarios side by side and a depth difference map.
   Emergency responders are the candidate user for version 2. Only they need fast answers, so an FNO waits until then.
-- Gateway rule 4 (800 changed lines): a .csv file inside an `events/` folder does not count
-  (decided by Archi, 2026-12-28). Measured event data is checked by its DATA_SOURCES.md, and one
-  file can have more than 10000 lines. The 5 MB limit still applies.
+- Gateway rule 4 (800 changed lines) is removed (Archi, 2026-12-29). Archi reviews every PR,
+  so the limit only forced stacked PRs (one of them merged into a dead branch). Gates B and C
+  stay. Gate A keeps the other hygiene rules and prints the line count. Archi also removes the
+  code owner review from the ruleset: agent PRs use Archi's account, so it can only block.
 - Flood simulator step 3 sewer design sink: T 5 yr, C 0.79, t_c 60 min are Claude's choices
   from the NLMA guide, not from the Kaohsiung plans. The 20 mm/h fit stays the main run;
   the design runs show the gap.
