@@ -1,0 +1,10 @@
+{
+ "kaemi": {"role": "calibration", "rain_start_local": "2024-07-23 17:00", "rain_peak_local": "2024-07-25 10:00", "rain_end_local": "2024-07-27 13:00", "t0_local": "2024-07-24 20:00:00", "t0_utc": "2024-07-24T12:00:00Z", "hours": 20.0},
+ "ev20250706": {"role": "calibration", "rain_start_local": "2025-07-06 03:00", "rain_peak_local": "2025-07-07 01:00", "rain_end_local": "2025-07-07 23:00", "t0_local": "2025-07-06 11:00:00", "t0_utc": "2025-07-06T03:00:00Z", "hours": 20.0},
+ "krathon": {"role": "validation_flood", "rain_start_local": "2024-09-30 18:00", "rain_peak_local": "2024-10-03 15:00", "rain_end_local": "2024-10-03 19:00", "t0_local": "2024-10-03 01:00:00", "t0_utc": "2024-10-02T17:00:00Z", "hours": 20.0},
+ "ev20250826": {"role": "validation_flood", "rain_start_local": "2025-08-26 17:00", "rain_peak_local": "2025-08-26 18:00", "rain_end_local": "2025-08-26 20:00", "t0_local": "2025-08-26 15:00:00", "t0_utc": "2025-08-26T07:00:00Z", "hours": 9.0},
+ "ev20230915": {"role": "validation_flood", "rain_start_local": "2023-09-15 18:00", "rain_peak_local": "2023-09-15 19:00", "rain_end_local": "2023-09-15 20:00", "t0_local": "2023-09-15 16:00:00", "t0_utc": "2023-09-15T08:00:00Z", "hours": 9.0},
+ "ev20230604": {"role": "validation_dry", "rain_start_local": "2023-06-04 14:00", "rain_peak_local": "2023-06-04 22:00", "rain_end_local": "2023-06-05 00:00", "t0_local": "2023-06-04 12:00:00", "t0_utc": "2023-06-04T04:00:00Z", "hours": 16.0},
+ "ev20240707": {"role": "validation_dry", "rain_start_local": "2024-07-07 18:00", "rain_peak_local": "2024-07-07 18:00", "rain_end_local": "2024-07-07 21:00", "t0_local": "2024-07-07 16:00:00", "t0_utc": "2024-07-07T08:00:00Z", "hours": 8.0},
+ "ev20241115": {"role": "validation_dry", "rain_start_local": "2024-11-15 20:00", "rain_peak_local": "2024-11-16 02:00", "rain_end_local": "2024-11-16 16:00", "t0_local": "2024-11-15 18:00:00", "t0_utc": "2024-11-15T10:00:00Z", "hours": 14.0}
+}
