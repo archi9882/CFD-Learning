@@ -10,7 +10,7 @@ Full design: claude.ai doc "Agent 自動合併 gateway 規格" (2026-12-28).
 
 | Job | What it checks | Script |
 |---|---|---|
-| `gate-a-hygiene` | Lint (syntax errors, undefined names). No `.npz`/`.npy`/`.h5`/`.ckpt` files and no file over 5 MB. Each changed `.py` file starts with a docstring. `HANDOFF.md` changes. At most 800 changed text lines. No existing test function disappears. | `gateway/check_hygiene.py`, `gateway/check_tests.py` |
+| `gate-a-hygiene` | Lint (syntax errors, undefined names). No `.npz`/`.npy`/`.h5`/`.ckpt` files and no file over 5 MB. Each changed `.py` file starts with a docstring. `HANDOFF.md` changes. Prints the number of changed text lines (no limit since 2026-12-29). No existing test function disappears. | `gateway/check_hygiene.py`, `gateway/check_tests.py` |
 | `gate-b-physics` | `pytest` for each `test_*.py` file in its own process, protected files first: flood-sim conservation and verification tests, pinn-cavity FD solver against `metrics.json` and Ghia 1982. | `gateway/run_tests.py` |
 | `gate-full-run-clear` | No open `full-run-failure` issue, or this PR is a `full-run-fix` PR that changes only `projects/` and `HANDOFF.md`. | `.github/workflows/gateway.yml` |
 | `gate-c-numbers` | Each marked README number agrees with its results JSON. A change to `results/*.json` also changes the README. | `gateway/check_numbers.py` |

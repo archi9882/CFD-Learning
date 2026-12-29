@@ -4,11 +4,11 @@ The gate fails when one of these rules is broken:
   1. A changed file is a large array (.npz, .npy, .h5, .ckpt) or is bigger than 5 MB.
   2. A changed Python file does not start with a docstring.
   3. The pull request does not change HANDOFF.md.
-  4. The pull request changes more than 800 lines of text (binary files do not count).
-     Data tables do not count either: a .csv file inside an "events" folder (measured input
-     and validation data, for example projects/flood-sim/events/kaemi/). Rule 1 still limits
-     their size. Reason: a data file is checked by its source record (DATA_SOURCES.md), not
-     by line review, and one event file can have more than 10000 lines.
+
+Rule 4 (at most 800 changed lines) was removed on 2026-12-29 (Archi). Archi reviews and merges
+every pull request, so the limit only forced stacked pull requests. The gate still prints the
+number of changed text lines for the reviewer. Binary files and data tables (a .csv file inside
+an "events" folder) do not count.
 
 The gate also prints warnings. A warning does not fail the gate.
   - A README line has a percentage or a number in scientific notation without a
@@ -23,7 +23,6 @@ import subprocess
 import sys
 
 MAX_BYTES = 5 * 1024 * 1024
-MAX_LINES = 800
 BLOCKED_EXT = (".npz", ".npy", ".h5", ".ckpt")
 UNMARKED = re.compile(r"(?<![\w.])[−-]?\d+(?:\.\d+)?(?:%|e[−-]?\d+)")
 MARKER = re.compile(r"<!--m:[^>]*-->\s*[−-]?\d+(?:\.\d+)?(?:%|e[−-]?\d+)?")
@@ -53,7 +52,7 @@ def has_docstring(path):
 
 
 def is_data_file(path):
-    """True for a data table that rule 4 does not count: a .csv file inside an 'events' folder."""
+    """True for a data table that the line count leaves out: a .csv file inside an 'events' folder."""
     parts = path.replace("\\", "/").split("/")
     return path.lower().endswith(".csv") and "events" in parts[:-1]
 
@@ -100,9 +99,7 @@ def main(base):
     if "HANDOFF.md" not in paths:
         errors.append("HANDOFF.md: the pull request must update the handoff file")
 
-    n_lines = text_lines_changed(base)
-    if n_lines > MAX_LINES:
-        errors.append(f"pull request changes {n_lines} lines; the limit is {MAX_LINES}. Split it.")
+    n_lines = text_lines_changed(base)        # information for the reviewer; no limit
 
     for w in warnings:
         print(f"::warning::{w}")
