@@ -78,3 +78,17 @@ def test_river_network_opens_a_diagonal_channel():
     zc, wet, info = event.condition_bed(z, min_size=3)
     filled = __import__("catchment").fill_depressions(zc)
     assert np.allclose(filled[wet], zc[wet])       # no closed pits left along the channel
+
+
+def test_design_intensity_matches_guide_table():
+    # NLMA storm sewer design guide (2020), table 3-4, Kaohsiung, WRA fits. The guide prints
+    # i at 10-120 min. The 3 yr row matches to 0.1 mm/h. The 2 and 5 yr rows differ by up to
+    # 0.9 mm/h, because the guide rounds A, B and c.
+    t = [10, 20, 30, 40, 60, 90, 120]
+    guide = {2: [116.3, 93.9, 80.2, 70.7, 58.4, 47.4, 40.6],
+             3: [110.4, 89.3, 76.1, 67.0, 55.0, 44.4, 37.8],
+             5: [133.0, 116.6, 104.5, 95.2, 81.7, 68.4, 59.6]}
+    tol = {2: 1.0, 3: 0.051, 5: 1.0}
+    for T, row in guide.items():
+        assert np.allclose(event.design_intensity(t, T), row, atol=tol[T])
+

@@ -156,6 +156,19 @@ C0V700 and C0V490 is in the hour that ends at 10:00 local. This is consistent.
      ask the Kaohsiung City Water Resources Bureau (https://wrb.kcg.gov.tw).
   3. WRA station lists: https://opendata.wra.gov.tw (allowlist), https://fhy.wra.gov.tw.
 
+### Search of 2026-12-28 (overnight task)
+
+- Kaohsiung WRB web site (now allowlisted): the water information page links only to real-time
+  services (https://wrbswi.kcg.gov.tw/SFC/RtHydroMobile, fhy.wra.gov.tw). No history files.
+- data.gov.tw lists the CWA tide datasets (潮位統計, 潮汐預報, 海象監測資料). Their files are on
+  opendata.cwa.gov.tw (not allowlisted). They are statistics, forecasts or recent data; the
+  10 min history for 2024-07 is in CODIS.
+- data.gov.tw also lists "高雄商港海氣象資訊" (IOT harbour station, XML at isohe.ihmt.gov.tw)
+  and the IOT report "商港潮位觀測與統計分析" (PDF at www.motc.gov.tw, with a tidal analysis of
+  Kaohsiung harbour). Both hosts are not allowlisted. The report can give harmonic constants
+  for an astronomical tide prediction (no surge).
+- Status: still missing. The constant sea level stays.
+
 ## Scripts
 
 `scripts/` holds the extraction scripts as they ran. They use absolute paths under `/tmp/kaemi/`.

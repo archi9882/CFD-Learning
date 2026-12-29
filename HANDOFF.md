@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-28 (gateway PR 3)
+Last update: 2026-12-29 (flood-sim step 3: sewer design capacity)
 
 ## Current progress
 
@@ -96,6 +96,19 @@ Last update: 2026-12-28 (gateway PR 3)
 
 - Part e adds the hourly-rain cross-check runs, the first 30 h run and the synthetic test run.
 
+- Step 3 overnight work (2026-12-29, branch `claude/project-thread-q13gy0`, PR open, not merged):
+  - Sewer design capacity from the NLMA storm sewer design guide (2020), table 3-4, Kaohsiung
+    Horner fits. Sink = C i(t_c, T): 45.7 mm/h (2 yr) and 64.5 mm/h (5 yr), C 0.79, t_c 60 min
+    (my choices). Gaemi with these sinks: CSI 0.71 and 0.07 (street level), flooded area 5.3 and
+    1.1 km^2. A sewer at design capacity removes most of the flood; the sensors say the real
+    system removed about a third of that (20 mm/h fit). The gap is open (backwater, pipe
+    layout, inlets, pumps: guesses in the README).
+  - Found: the sink also drains the river channel (sink 1.134e7 m^3 > rain 1.101e7 m^3 at
+    64.5 mm/h; the tidal cells refill it). Fix is open.
+  - Tide and Love River stage: still missing. The cloud cannot reach CODIS, opendata.cwa.gov.tw,
+    isohe.ihmt.gov.tw or www.motc.gov.tw. Kaohsiung WRB has only real-time pages.
+  - `gaemi()` accepts a tide CSV (columns time, level_m) in place of the constant sea level.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -104,8 +117,8 @@ Last update: 2026-12-28 (gateway PR 3)
 4. Start a seed study for the PINN runs. Each setting has one seed only.
 5. Flood simulator step 3: get the Kaohsiung tide series (CWA CODIS) and the Love River stage
    (Kaohsiung City Water Resources Bureau) for July 2024. Then replace the constant sea level.
-6. Flood simulator step 3: check the carved bridge cells against a bridge map. Find the
-   Kaohsiung sewer design rain intensity and replace the 20 mm/h guess.
+6. Flood simulator step 3: apply the sewer sink only outside the channel cells, then rerun
+   the 20, 45.7 and 64.5 mm/h cases. Add an outfall backwater rule when the river stage exists.
    Optional: run EA Test 2 at 5 m to confirm the point 5 grid trend.
 7. Later: set up Docker for OpenFOAM and SU2 work.
 
@@ -115,6 +128,9 @@ Last update: 2026-12-28 (gateway PR 3)
 11. Add gate C markers to the flood-sim README.
 
 ## Open questions
+
+- Why did the Kaohsiung sewers remove only about 20 mm/h during Gaemi, against 45.7-64.5 mm/h
+  from the design rule? Needs the river stage at the outfalls and the pumping-station records.
 
 - Do the committed numbers reproduce after a full `run_all.sh`? Not verified yet.
 - How many seeds are necessary to show a real difference between the PINN settings?
@@ -172,3 +188,6 @@ Last update: 2026-12-28 (gateway PR 3)
 - Gateway rule 4 (800 changed lines): a .csv file inside an `events/` folder does not count
   (decided by Archi, 2026-12-28). Measured event data is checked by its DATA_SOURCES.md, and one
   file can have more than 10000 lines. The 5 MB limit still applies.
+- Flood simulator step 3 sewer design sink: T 5 yr, C 0.79, t_c 60 min are Claude's choices
+  from the NLMA guide, not from the Kaohsiung plans. The 20 mm/h fit stays the main run;
+  the design runs show the gap.
