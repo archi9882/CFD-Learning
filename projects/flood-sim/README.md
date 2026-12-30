@@ -298,6 +298,7 @@ For planners who compare scenarios, a few minutes is acceptable. An FNO is not n
 ## Step 3: a real catchment and a real event
 
 Site and event: Kaohsiung Sanmin and the Love River basin, Typhoon Gaemi (2024-07-24 to 07-26).
+The definition of each term in the step 3 tables and figures is in `GLOSSARY.md`.
 The reasons and the all-Taiwan comparison are in `SITE_SELECTION.md`.
 The data sources are in `events/kaemi/DATA_SOURCES.md`.
 
@@ -508,7 +509,8 @@ numbers stay comparable; the 12 cells stay an open question.
 - The carved cells are checked against OSM (2026 data), not against a survey. 12 cells have no
   OSM bridge or waterway near them.
 - The river channel has no depth below the LiDAR water surface.
-- One event and one grid (20 m). No grid study on the real catchment yet.
+- Calibrated on two events, validated on six; the validation fails (step 3c). One grid (20 m).
+  No grid study on the real catchment yet.
 - Two sensors (FL0002 1.44 m, FL0003 1.36 m) read much more than their neighbours. They can be
   real or saturated. Not checked.
 
@@ -557,6 +559,53 @@ What the calibration shows:
    RV1053, RV1058 and FL0075 (0.20 to 0.43 m) where the sensors read 0.0 cm. A dead sensor and a
    real "no flood" look the same in the data. Test: check these sensors against the Kaohsiung
    flood reports of the same days.
+
+## Step 3c: validation (six events, q_s fixed at 15 mm/h)
+
+Parameters fixed: q_s = 15 mm/h from step 3b, n = 0.03, sea level 0.6 m. No parameter changed
+after these runs. Pass criteria: `CALVAL_PLAN.md` (Archi must still confirm them).
+Command: `python calval.py validate`, then `python calval.py report`. Figure: `figures/15_calval.png`.
+
+Model value street level; threshold 0.10 m; "within 0.10 m" = share of sensors with
+|model peak - observed peak| <= 0.10 m:
+
+| event | role | sensors | obs flooded | model flooded | H/M/F | within 0.10 m | peak MAE [m] | peak bias [m] | pass |
+|---|---|---|---|---|---|---|---|---|---|
+| krathon | flood | 16 | 12 | 15 | 11/1/4 | 0.19 | 0.255 | +0.089 | no |
+| ev20250826 | flood | 12 | 3 | 7 | 1/2/6 | 0.42 | 0.116 | +0.066 | no |
+| ev20230915 | flood | 11 | 3 | 8 | 2/1/6 | 0.27 | 0.169 | +0.149 | no |
+| ev20230604 | no flood | 11 | 0 | 8 | 0/0/8 | 0.27 | 0.188 | +0.188 | no |
+| ev20240707 | no flood | 16 | 0 | 11 | 0/0/11 | 0.38 | 0.129 | +0.120 | no |
+| ev20241115 | no flood | 16 | 0 | 9 | 0/0/9 | 0.44 | 0.114 | +0.111 | no |
+
+**Result: the validation fails.** 0 of 3 flood events and 0 of 3 no-flood events pass.
+The centre-cell value also fails every event. Krathon without FL0003 also fails
+(within 0.10 m: 0.20, 3 false alarms).
+
+What the validation shows:
+
+1. **The model floods streets that stayed dry.** In the three no-flood events the model floods
+   8 to 11 sensors. The observed peaks are all below 0.10 m. The rain in these events
+   (44.7 to 87.5 mm box mean in the window) stays above 15 mm/h for 1 to 2 hours. With a 15 mm/h
+   sink, every such hour ponds water. The real streets drained it.
+2. **The same error appears in the short flood events.** In 2025-08-26 and 2023-09-15 the model
+   floods 7 and 8 sensors; 3 were observed flooded. The arrival time of the hits is close
+   (bias +0.04 h and -0.09 h).
+3. **Krathon, the large event, is better on flooded or not.** 11 of 12 flooded sensors are hits,
+   but only 3 of 16 sensors are within 0.10 m. The arrival is 2.2 h early.
+4. **This agrees with the stationarity failure of step 3b.** Gaemi (long, 440.5 mm in 20 h)
+   wants 15 mm/h. The shorter events want more. Guess: the sewers carry much more than 15 mm/h
+   when the outfalls are free (short storms, low river), and much less when the Love River and
+   the sea are high (long typhoon rain). One constant sink cannot do both. Test: add an outfall
+   backwater rule (sink falls when the model river level is high) and calibrate again on
+   Gaemi and 2025-07-06. Then validate on the same six events.
+5. **The depth criterion is stricter than the calibration fit.** Even the two calibration events
+   at 15 mm/h have only 0.44 (Gaemi) and 0.18 (2025-07-06) of their sensors within 0.10 m. So P1
+   (at least half within 0.10 m) is out of reach for this model on any event. The criterion
+   comes from 1D sewer models. Archi must decide if it is right for a 20 m surface model.
+6. **A test run before the calibration.** Before the calibration I ran 2024-07-07 at 20 mm/h to
+   test the pipeline (`event_ev20240707_tide0.6_sewer20_r10.json`). It gave 10 false alarms.
+   The plan was already committed, and nothing changed after this run. I report it here.
 
 ## Errors that I found in my own output
 
