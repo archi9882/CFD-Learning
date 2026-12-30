@@ -132,6 +132,8 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
   and 0/3 no-flood events pass. The model floods 8 to 11 sensors in each no-flood event. Even the
   calibration events have under half of their sensors within 0.10 m, so criterion P1 cannot pass
   with this model. No parameter changed after the runs.
+- `projects/flood-sim/GLOSSARY.md` (2026-12-30, Archi): definitions of all terms in the step 3 results.
+  Rule: every new result term goes into this file in the same PR.
 
 ## Next steps
 
@@ -182,6 +184,8 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
   7.8e-4 m at wet/dry fronts in Test 6A. Probably not important for planners.
 
 ## Key decisions
+
+- 2026-12-30, Archi: every result term must have a clear definition. Flood-sim terms: `projects/flood-sim/GLOSSARY.md`.
 
 - 2026-12-28, Archi: the flood simulator is the main focus. The repository code for other projects stays.
 - 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.

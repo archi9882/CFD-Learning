@@ -298,6 +298,7 @@ For planners who compare scenarios, a few minutes is acceptable. An FNO is not n
 ## Step 3: a real catchment and a real event
 
 Site and event: Kaohsiung Sanmin and the Love River basin, Typhoon Gaemi (2024-07-24 to 07-26).
+The definition of each term in the step 3 tables and figures is in `GLOSSARY.md`.
 The reasons and the all-Taiwan comparison are in `SITE_SELECTION.md`.
 The data sources are in `events/kaemi/DATA_SOURCES.md`.
 
