@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (generalisation roadmap for the flood simulator)
+Last update: 2026-12-30 (event inventory, FINDINGS.md, generalisation roadmap)
 
 ## Current progress
 
@@ -120,6 +120,14 @@ Last update: 2026-12-29 (generalisation roadmap for the flood simulator)
   Kaohsiung tide station 1486, July 2024 (TWVD2001): highest 1.340 m, mean tide level 0.466 m.
   CODIS has no public tide series.
 
+- `docs/FINDINGS.md` (2026-12-29) records the errors that Archi found in Claude's work.
+  Entry F1: the Gaemi agreement with the 20 mm/h sink is calibration, not validation.
+  The 0.00-0.02 m change after the sink fix is verification, not validation.
+- Event inventory (2026-12-29): `projects/flood-sim/events/inventory/`. 47 rain events 2019-2025
+  joined with the box flood sensors. Usable years 2023-06 to 2025-10. Only Gaemi and Krathon
+  (2024-09-30, 78.0 cm) are large floods. Proposal for Archi (not decided): calibrate on Gaemi and
+  2025-07-06; validate on Krathon, 2025-08-26, 2023-09-15 (flood) and 2023-06-04, 2024-07-07,
+  2024-11-15 (no flood). Report: https://claude.ai/artifact/1uWzQyyhUiEzJwh9RkzRzu
 - Generalisation roadmap (2026-12-29, plan only, no code change):
   https://claude.ai/artifact/EHW8ZK831AyLQU6UDS6oac
   The solver core is site-independent. 22 site-specific items are in catchment.py, event.py,
@@ -147,8 +155,13 @@ Last update: 2026-12-29 (generalisation roadmap for the flood simulator)
 10. Gateway: add golden entries for flood-sim step 3 after PR 8 merges.
 11. Add gate C markers to the flood-sim README.
 
+12. Flood simulator: rename the Gaemi comparison to calibration in the README (FINDINGS F1).
+13. Flood simulator: decide how many events to use for calibration and for validation.
+
 ## Open questions
 
+- Calibration and validation events: Archi decides from the event inventory proposal.
+  Does the sink rate fitted on 2025-07-06 match 20 mm/h? If not, the sink needs a backwater rule first.
 - Generalisation roadmap: Archi decides the order (refactor before calibration is proposed),
   the config format (JSON, an exception to the "no config systems" rule), the calibration
   parameters (sewer sink as a fraction alpha of the design capacity), the pass criteria and
@@ -219,3 +232,5 @@ Last update: 2026-12-29 (generalisation roadmap for the flood simulator)
 - Flood simulator step 3 sewer design sink: T 5 yr, C 0.79, t_c 60 min are Claude's choices
   from the NLMA guide, not from the Kaohsiung plans. The 20 mm/h fit stays the main run;
   the design runs show the gap.
+- 2026-12-29, Archi: `docs/FINDINGS.md` records each error that Archi finds in Claude's work
+  (date, finding, error, root cause, correct method). Add entries at the end; do not edit old ones.
