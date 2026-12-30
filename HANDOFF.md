@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (calibration and validation of the sewer sink)
+Last update: 2026-12-30 (workflow rules in CLAUDE.md)
 
 ## Current progress
 
@@ -257,3 +257,6 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
   the design runs show the gap.
 - 2026-12-29, Archi: `docs/FINDINGS.md` records each error that Archi finds in Claude's work
   (date, finding, error, root cause, correct method). Add entries at the end; do not edit old ones.
+- 2026-12-30, Archi: `CLAUDE.md` has a new section "Workflow" (plan and pass condition first, prototype first,
+  one verifiable step at a time, attack the premise, reviewer role, at most three threads).
+  Roles and handoff format are in `docs/workflow.md`. Agent self-merge wording is removed everywhere.

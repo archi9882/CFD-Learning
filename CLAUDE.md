@@ -106,3 +106,21 @@ Do not start the full `run_all.sh` without asking Archi. It is long.
 - Work on a branch. Do not push to `main` directly.
 - Do not merge pull requests. Archi reviews and merges every pull request.
 - Write short commit messages in the imperative mood. Example: "Add seed study to pinn-cavity".
+
+## Workflow
+
+These rules apply to every task. `docs/workflow.md` gives the roles and the handoff format.
+
+1. Before you start, restate the goal in one paragraph. Write the question to answer,
+   a pass condition with a number, and the action if the result fails. Start only after Archi agrees.
+2. Do a task only if it serves a goal (a general tool or the portfolio) and its result can change a decision.
+   If a cheaper method answers the same question, use it first.
+3. Test a technical uncertainty with a throwaway prototype of one hour or less. Show the result to Archi first.
+4. Start from a known good state. Change one thing. Check it. Continue only when the check passes.
+5. Check the real result, for example a comparison with measurements. "The solver finished" is not a check.
+6. If two fixes fail and they share an assumption, write the assumption down and test it before a third fix.
+7. A reviewer tries to refute each claim with evidence before Archi approves it.
+8. Run at most three threads at the same time. Keep work on the same file in one thread.
+   Update `HANDOFF.md` once, at the end of each round.
+9. Record each error in `docs/FINDINGS.md`. Propose rule changes in a pull request. A rule takes effect only after Archi merges it.
+   Prefer a check (a test, a lint or a script) to a text rule.
