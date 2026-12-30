@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (docs/FINDINGS.md: errors that Archi found)
+Last update: 2026-12-30 (event inventory merged with docs/FINDINGS.md)
 
 ## Current progress
 
@@ -123,6 +123,11 @@ Last update: 2026-12-29 (docs/FINDINGS.md: errors that Archi found)
 - `docs/FINDINGS.md` (2026-12-29) records the errors that Archi found in Claude's work.
   Entry F1: the Gaemi agreement with the 20 mm/h sink is calibration, not validation.
   The 0.00-0.02 m change after the sink fix is verification, not validation.
+- Event inventory (2026-12-29): `projects/flood-sim/events/inventory/`. 47 rain events 2019-2025
+  joined with the box flood sensors. Usable years 2023-06 to 2025-10. Only Gaemi and Krathon
+  (2024-09-30, 78.0 cm) are large floods. Proposal for Archi (not decided): calibrate on Gaemi and
+  2025-07-06; validate on Krathon, 2025-08-26, 2023-09-15 (flood) and 2023-06-04, 2024-07-07,
+  2024-11-15 (no flood). Report: https://claude.ai/artifact/1uWzQyyhUiEzJwh9RkzRzu
 
 ## Next steps
 
@@ -147,6 +152,9 @@ Last update: 2026-12-29 (docs/FINDINGS.md: errors that Archi found)
 13. Flood simulator: decide how many events to use for calibration and for validation.
 
 ## Open questions
+
+- Calibration and validation events: Archi decides from the event inventory proposal.
+  Does the sink rate fitted on 2025-07-06 match 20 mm/h? If not, the sink needs a backwater rule first.
 
 - Why did the Kaohsiung sewers remove only about 20 mm/h during Gaemi, against 45.7-64.5 mm/h
   from the design rule? Needs the river stage at the outfalls and the pumping-station records.
