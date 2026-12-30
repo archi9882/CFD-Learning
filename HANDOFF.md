@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (workflow rules in CLAUDE.md)
+Last update: 2026-12-30 (learning loop and ARCHITECTURE.md)
 
 ## Current progress
 
@@ -150,6 +150,13 @@ Last update: 2026-12-30 (workflow rules in CLAUDE.md)
 - `projects/flood-sim/GLOSSARY.md` (2026-12-30, Archi): definitions of all terms in the step 3 results.
   Rule: every new result term goes into this file in the same PR.
 
+- Learning design (2026-12-30): Archi learns system recognition, not typing code.
+  `projects/flood-sim/ARCHITECTURE.md` gives the blocks, one event run step by step, the decision
+  tables and the error history. `tools/import_graph.py` generates its module graph; gate A warns
+  when the graph is stale. README has a "Claims and evidence" table. `docs/workflow.md` has the
+  learning loop (answer first, explain back, predict, find a planted error). PR template has a
+  design note. `docs/FINDINGS.md` has a "Check status" table.
+
 ## Next steps
 
 0. Flood simulator: Archi confirms or changes the pass criteria in `CALVAL_PLAN.md`. Then add the
@@ -175,6 +182,10 @@ Last update: 2026-12-30 (workflow rules in CLAUDE.md)
 
 12. Flood simulator: rename the Gaemi comparison to calibration in the README (FINDINGS F1).
 13. Flood simulator: decide how many events to use for calibration and for validation.
+
+14. Learning loop: Archi reads `projects/flood-sim/ARCHITECTURE.md`, then explains it back.
+    Then the first predict questions and the first planted-error branch.
+15. pinn-cavity has no `ARCHITECTURE.md` yet.
 
 ## Open questions
 
@@ -209,6 +220,10 @@ Last update: 2026-12-30 (workflow rules in CLAUDE.md)
   7.8e-4 m at wet/dry fronts in Test 6A. Probably not important for planners.
 
 ## Key decisions
+
+- 2026-12-30, Archi: the learning goal is system recognition (why each part exists, how parts
+  connect, why each decision), not writing code. Claude writes the code. New topics: give the
+  answer first, then Archi explains it back. Agents still do not merge.
 
 - 2026-12-30, Archi: three coding principles are in `CLAUDE.md` (short and direct, rules before
   defensive code, split modules for readability). `CLAUDE.md` stays short and stable for the KV cache.

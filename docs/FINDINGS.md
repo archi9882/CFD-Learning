@@ -13,7 +13,8 @@ Each entry has five parts:
 - **Correct method**
 
 Add new entries at the end. Do not change old entries. If a later entry corrects an
-old one, say so in the new entry.
+old one, say so in the new entry. The table "Check status" at the end is the exception:
+it records which check now catches each finding.
 
 ---
 
@@ -78,3 +79,14 @@ validation are both necessary.
 - Rename the Gaemi comparison to calibration in the flood-sim README. State that 20 mm/h
   is a calibrated value. Not done in this entry.
 - Decide how many events to use for calibration and for validation. Not done in this entry.
+
+---
+
+## Check status
+
+A finding is closed when a check catches it, not when a rule describes it.
+This table is the only part of this file that changes. Update a row when a check changes.
+
+| Finding | Check now | Automatic? |
+|---|---|---|
+| F1 | `CALVAL_PLAN.md` fixes the free parameter, the events and the pass criteria before the runs (git history shows the order). The flood-sim README table "Claims and evidence" names the type of each claim. | No. A script cannot yet tell which data set a parameter. Candidate: each results JSON lists its calibration events, and a check fails when a validation JSON uses one of them. |

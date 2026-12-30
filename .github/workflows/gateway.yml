@@ -33,6 +33,8 @@ jobs:
         run: python gateway/check_hygiene.py origin/${{ github.base_ref || 'main' }}
       - name: Tests only grow
         run: python gateway/check_tests.py origin/${{ github.base_ref || 'main' }}
+      - name: Module graph in ARCHITECTURE.md agrees with the code (warning only)
+        run: for d in projects/*/; do [ -f "$d/ARCHITECTURE.md" ] && python tools/import_graph.py check "$d"; done; true
 
   gate-b-physics:
     runs-on: ubuntu-latest
