@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (calibration and validation of the sewer sink)
+Last update: 2026-12-30 (workflow rules in CLAUDE.md)
 
 ## Current progress
 
@@ -77,7 +77,7 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
 - Merge gateway, part 3: full run (gate D), `projects/flood-sim/golden/golden.json` (90 entries:
   15 invariant, 10 benchmark, 65 regression), `gateway/check_golden.py`, `gate-full-run-clear`.
   See `docs/gateway.md`. The regression tolerance 1e-6 is provisional.
-  - Agents merge their own PRs. GitHub Actions runs the checks. Archi owns the gateway.
+  - Archi reviews and merges every PR. Agents do not merge. GitHub Actions runs the checks. Archi owns the gateway.
   - Gate C found an error in `projects/pinn-cavity/README.md`: the Re=1000 final loss was 3.3e-3.
     `metrics.json` gives 3.245e-3, which rounds to 3.2e-3. The README now says 3.2e-3.
   - New fast test `projects/pinn-cavity/test_fd.py` (about 15 s): FD 33 and 65 against `metrics.json` and Ghia.
@@ -219,7 +219,7 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
 - 2026-12-28, Archi: gates A, B and C block a merge. The nightly full run (D) only warns.
 - 2026-12-28, Archi: agents may add tests. A change to or deletion of an existing test needs Archi's approval.
 - 2026-12-28, Archi: new test files need no review. CODEOWNERS lists each existing test file by name.
-- 2026-12-28, Archi: a failed full run opens an issue and stops agent merges until it is fixed.
+- 2026-12-28, Archi: a failed full run opens an issue and stops merges until it is fixed.
 - 2026-12-28, Archi: the full run starts after a code change on main and once a week, not every night.
 - 2026-12-28, Archi: golden entries are classed as invariant, benchmark or regression. Each has a reason.
 - 2026-12-28, Archi: two solid rules are in `CLAUDE.md`. If Claude can do a task with a script, Claude uses a script. Write only relevant and necessary tests.
@@ -257,3 +257,6 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
   the design runs show the gap.
 - 2026-12-29, Archi: `docs/FINDINGS.md` records each error that Archi finds in Claude's work
   (date, finding, error, root cause, correct method). Add entries at the end; do not edit old ones.
+- 2026-12-30, Archi: `CLAUDE.md` has a new section "Workflow" (plan and pass condition first, prototype first,
+  one verifiable step at a time, attack the premise, reviewer role, at most three threads).
+  Roles and handoff format are in `docs/workflow.md`. Agent self-merge wording is removed everywhere.
