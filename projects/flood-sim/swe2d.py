@@ -348,6 +348,9 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
     backend: "numba" (swe2d_numba.py, same numerics, about 8x faster), "numpy" (the
             reference), or "auto" (default): numba if it is installed and n is uniform.
     rain:   rate [m/s], a number, an array (ny, nx) or a function rain(t).
+    infil:  loss rate [m/s], a number, an array (ny, nx) or a function infil(t, h) of the
+            time and the depth at the step start (explicit in time; used for a sink that
+            depends on the state, for example a sewer with backwater).
     inflow: point inflow, a function inflow(t) -> (cells, Q). cells is an index
             (tuple of arrays) into (ny, nx); Q [m^3/s] is shared equally by the cells.
             The water enters with zero momentum (a mass source, like a manhole).
@@ -393,7 +396,8 @@ def run(h, hu, hv, z, dx, dy, t_end, bc=None, n=0.0, rain=0.0, infil=0.0, inflow
         # because dt is large (60 s) while the bed is still dry.
         for _ in range(12):
             r = 0.5 * (np.asarray(rain(t)) + np.asarray(rain(t + dt))) if callable(rain) else rain
-            h1, hu1, hv1, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, infil, order, backend)
+            i_rate = infil(t, h) if callable(infil) else infil
+            h1, hu1, hv1, vols = step(h, hu, hv, z, n, dx, dy, dt, bc, r, i_rate, order, backend)
             if vols["clip"] == 0.0:
                 break
             dt *= 0.5

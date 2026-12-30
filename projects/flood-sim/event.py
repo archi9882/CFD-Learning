@@ -14,6 +14,15 @@ Model of the city (each item is a simplification that changes the result):
       The sink acts only outside the river network (channel and carved cells): sewers drain
       streets into the river, not the river itself. (Before 2026-12-29 it acted everywhere, and
       at 64.5 mm/h it removed more water than the rain gave; the tide cells refilled the river.)
+      Option "backwater" (2026-12-30): each street cell drains to its nearest river cell (the
+      outfall). A pipe that runs full carries Q ~ sqrt(dH) (energy equation, loss K v^2/2g).
+      The driving head is dH = E - max(eta_r, z_out): E = z + h at the street inlet, eta_r the
+      model river level at the outfall, z_out the outfall level. So the sink is
+          I = I0 * sqrt(clip((E - eta_r) / (E - z_out), 0, 1))   if eta_r > z_out,  I0 otherwise.
+      A river above the street water level stops the sink (no reverse flow: the model has no
+      surcharge). z_out = the assumed sea level (outfalls drain freely at the normal tide).
+      Assumptions (guesses): nearest river cell = outfall; one z_out for all outfalls; the
+      pipe runs full at I0 when the outfall is free; no flap gates, no pumps.
       design_rate() gives an independent I from the design rule (rational method Q = C i A):
       the pipes carry C * i(t_c, T), with i from the Kaohsiung Horner formula
       i = A / (t + B)^c [mm/h, t in min] (NLMA storm sewer design guide 2020, table 3-4).
@@ -41,7 +50,8 @@ Usage (from projects/flood-sim/):
                                           # Typhoon Gaemi from t0 = 2024-07-24 12:00 UTC
                                           # defaults: 30 h, tide 0.6 m (assumed), no sewer,
                                           # official 10 min rain
-    python event.py event <name> <sewer_mm_h> [tide_m]
+    python event.py event <name> <sewer_mm_h> [tide_m] [bw]
+                                          # bw: sewer sink with the outfall backwater rule
                                           # any event of events/events.json (10 min rain)
     python event.py plot <tag>            # redraw an event figure from results/
     python event.py score <tag> ...       # compare a saved run with the sensors again
@@ -284,14 +294,37 @@ def tide_level(t_s, level_m):
 
 # ---------------------------------------------------------------- run
 
+def outfall_cells(wet):
+    """Nearest river cell (channel or carved) of every cell: the assumed sewer outfall."""
+    _, (jj, ii) = ndimage.distance_transform_edt(~wet, return_indices=True)
+    return jj, ii
+
+
+def backwater_sink(zc, wet, sewer_mm_h, z_out):
+    """Sewer sink with outfall backwater: a function sink(t, h) -> rate [m/s] (see the docstring)."""
+    i0 = np.where(wet, 0.0, sewer_mm_h / 1000.0 / 3600.0)
+    jj, ii = outfall_cells(wet)
+    z_r = zc[jj, ii]
+
+    def sink(t, h):
+        eta_r = h[jj, ii] + z_r
+        e = zc + h
+        f = np.sqrt(np.clip((e - eta_r) / np.maximum(e - z_out, 1e-9), 0.0, 1.0))
+        return i0 * np.where(eta_r > z_out, f, 1.0)
+    return sink
+
+
 def simulate(z, rain, tide, t_end, n=0.03, sewer_mm_h=0.0, probes=None, probe_dt=600.0,
-             bed_opts=None, backend="auto"):
+             bed_opts=None, backend="auto", backwater=False):
     """One event. Returns the swe2d result, the model bed and the bed report."""
     zc, wet, info = condition_bed(z, **(bed_opts or {}))
     cells = tidal_cells(zc, wet)
     h0 = fill_from(zc, cells, tide(0.0))
     bc = {s: "outflow" for s in swe2d.SIDES}
-    sink = np.where(wet, 0.0, sewer_mm_h / 1000.0 / 3600.0)    # no sewer sink in the river
+    if backwater:                                               # z_out = sea level at t = 0
+        sink = backwater_sink(zc, wet, sewer_mm_h, tide(0.0))
+    else:
+        sink = np.where(wet, 0.0, sewer_mm_h / 1000.0 / 3600.0)    # no sewer sink in the river
     out = swe2d.run(h0, 0 * h0, 0 * h0, zc, DX, DX, t_end, bc=bc, n=n, rain=rain,
                     infil=sink, probes=probes, probe_dt=probe_dt,
                     stage=lambda t: (cells, tide(t)), backend=backend, dt_max=10.0)
@@ -537,7 +570,7 @@ def score(tag, sens=None, write=True):
 
 
 def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="10min", bed_opts=None,
-          event="kaemi"):
+          event="kaemi", backwater=False):
     """Typhoon Gaemi on the Kaohsiung box. t0 = 2024-07-24 12:00 UTC.
 
     rain_data: "10min" (official Civil IoT history files, the default) or "hourly"
@@ -549,6 +582,9 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
 
     event: a name in events/events.json. Another event than "kaemi" takes its data folder and
     t0 from there (10 min rain only); hours=None takes the run hours from there too.
+
+    backwater: sewer sink with the outfall backwater rule (backwater_sink). The run also
+    records the river level at the outfall cell of each sensor (owner "outfall:<name>").
     """
     hourly = rain_data == "hourly"
     folder, t0, ev_hours = (GAEMI_DIR, GAEMI_T0, 20.0) if event == "kaemi" else event_info(event)
@@ -562,7 +598,8 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
     else:
         tide, tide_name = (lambda t: tide_m), f"{tide_m:g}"
     name = "gaemi" if event == "kaemi" else event
-    tag = tag or f"{name}_tide{tide_name}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
+    tag = tag or (f"{name}_tide{tide_name}_sewer{sewer_mm_h:g}" + ("" if hourly else "_r10")
+                  + ("_bw" if backwater else ""))
     z = catchment.read_moi()
     t_end, dep, st = gaemi_rain() if hourly else gaemi_rain10(t0, folder)
     period = 3600.0 if hourly else 600.0
@@ -577,16 +614,28 @@ def gaemi(hours=30.0, tide_m=0.6, sewer_mm_h=0.0, n=0.03, tag=None, rain_data="1
                 pj.append(min(max(j + dj, 0), catchment.N - 1))
                 pi.append(min(max(i + di, 0), catchment.N - 1))
                 owner.append(s["name"])
+    if backwater:
+        jj, ii = outfall_cells(condition_bed(z, **(bed_opts or {}))[1])
+        for s in sens:
+            j, i = cell_of(s["x"], s["y"])
+            pj.append(jj[j, i])
+            pi.append(ii[j, i])
+            owner.append("outfall:" + s["name"])
     probes = (np.array(pj), np.array(pi))
     out, zc, info = simulate(z, rain, tide, hours * 3600.0, n=n, sewer_mm_h=sewer_mm_h,
-                             probes=probes, probe_dt=300.0, bed_opts=bed_opts)
+                             probes=probes, probe_dt=300.0, bed_opts=bed_opts, backwater=backwater)
     owner = np.array(owner)
+    outfall = {}
+    if backwater:
+        ph, zp = out["probes"]["h"], zc[probes]
+        outfall["outfall_peak_level_m"] = {o[8:]: float((ph[:, k] + zp[k]).max())
+                                        for k, o in enumerate(owner) if o.startswith("outfall:")}
     res = summary(out, info, {
         "case": tag, "event": event, "t0_utc": t0.isoformat(), "hours": hours, "tide_m_twvd2001_assumed": tide_m,
-        "sewer_mm_h": sewer_mm_h, "manning_n": n,
+        "sewer_mm_h": sewer_mm_h, "manning_n": n, "sewer_backwater": backwater,
         "rain_data": rain_data, "sensor_data": "official",
         "rain_box_mean_mm": res_rain_mm(rain, t_end, hours, period),
-        "rain_stations": list(dep), "sensors_in_box": len(sens)})
+        "rain_stations": list(dep), "sensors_in_box": len(sens), **outfall})
     os.makedirs("results", exist_ok=True)
     np.savez_compressed(f"results/event_{tag}.npz", h_max=out["h_max"], t_arrival=out["t_arrival"],
                         z_model=zc, probe_t=out["probes"]["t"], probe_h=out["probes"]["h"], owner=owner)
@@ -681,8 +730,9 @@ if __name__ == "__main__":
         a = [x if x.endswith(".csv") else float(x) for x in sys.argv[2:5]]
         gaemi(*a, rain_data=sys.argv[5] if len(sys.argv) > 5 else "10min")
     elif sys.argv[1] == "event":
-        # python event.py event <name> <sewer_mm_h> [tide_m]   (hours from events/events.json)
-        gaemi(None, float(sys.argv[4]) if len(sys.argv) > 4 else 0.6, float(sys.argv[3]), event=sys.argv[2])
+        # python event.py event <name> <sewer_mm_h> [tide_m] [bw]   (hours from events/events.json)
+        gaemi(None, float(sys.argv[4]) if len(sys.argv) > 4 else 0.6, float(sys.argv[3]), event=sys.argv[2],
+              backwater="bw" in sys.argv[5:])
     elif sys.argv[1] == "plot":
         replot(sys.argv[2])
     elif sys.argv[1] == "score":

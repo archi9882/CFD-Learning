@@ -7,10 +7,14 @@ Only q_s [mm/h] is calibrated. Manning n = 0.03 and sea level 0.6 m TWVD2001 are
 Sensor model value: depth above the local street level (event.level_series). The plan fixes
 the objective and the pass criteria; this script only applies them.
 
+Round 2 (CALVAL_PLAN_2.md): the same steps with the outfall backwater rule on the sink
+(event.backwater_sink) and a wider grid. Add --bw to each command. Round 2 writes
+results/calval2_*.json and figures/16_calval_bw.png; round 1 files stay as they are.
+
 Usage (from projects/flood-sim/):
-    python calval.py calibrate     # grid runs on kaemi and ev20250706 -> results/calval_calibration.json
-    python calval.py validate      # q_s from that file, fixed; 6 validation events -> results/calval_validation.json
-    python calval.py report        # Markdown tables and figures/15_calval.png
+    python calval.py calibrate [--bw]   # grid runs on kaemi and ev20250706 -> results/calval_calibration.json
+    python calval.py validate [--bw]    # q_s from that file, fixed; 6 validation events -> results/calval_validation.json
+    python calval.py report [--bw]      # Markdown tables and figures/15_calval.png
 """
 import json
 import os
@@ -26,15 +30,20 @@ VAL_FLOOD = ["krathon", "ev20250826", "ev20230915"]
 VAL_DRY = ["ev20230604", "ev20240707", "ev20241115"]
 THR = 0.10
 TIDE = 0.6
+BW = "--bw" in sys.argv
+if BW:                                   # round 2 (CALVAL_PLAN_2.md)
+    GRID = [15.0, 20.0, 30.0, 40.0, 50.0, 65.0]
+OUT = "calval2" if BW else "calval"
+FIG = "figures/16_calval_bw.png" if BW else "figures/15_calval.png"
 
 
 def tag(ev, q):
-    return f"{'gaemi' if ev == 'kaemi' else ev}_tide{TIDE:g}_sewer{q:g}_r10"
+    return f"{'gaemi' if ev == 'kaemi' else ev}_tide{TIDE:g}_sewer{q:g}_r10" + ("_bw" if BW else "")
 
 
 def run(ev, q, hours=None):
     if not os.path.exists(f"results/event_{tag(ev, q)}.json") or "--rerun" in sys.argv:
-        event.gaemi(hours, TIDE, q, event=ev)
+        event.gaemi(hours, TIDE, q, event=ev, backwater=BW)
     return json.load(open(f"results/event_{tag(ev, q)}.json"))
 
 
@@ -80,19 +89,22 @@ def calibrate():
         table.append({"q_s_mm_h": q, "pooled_peak_mae_m": float(np.mean(pooled)),
                       **{f"{ev}_peak_mae_m": float(np.mean(e[ev])) for ev in CAL},
                       **{f"{ev}_sensors": len(e[ev]) for ev in CAL},
-                      **{f"{ev}_csi": r[ev]["compare_street_level"]["contingency"]["csi"] for ev in CAL}})
+                      **{f"{ev}_csi": r[ev]["compare_street_level"]["contingency"]["csi"] for ev in CAL},
+                      **{f"{ev}_sink_over_rain": r[ev]["sewer_sink_m3"] / r[ev]["rain_m3"] for ev in CAL},
+                      **{f"{ev}_outfall_peak_max_m": max(r[ev]["outfall_peak_level_m"].values())
+                         for ev in CAL if "outfall_peak_level_m" in r[ev]}})
     best = min(table, key=lambda t: t["pooled_peak_mae_m"])["q_s_mm_h"]
     each = {ev: min(table, key=lambda t: t[f"{ev}_peak_mae_m"])["q_s_mm_h"] for ev in CAL}
     out = {"grid_mm_h": GRID, "events": CAL, "objective": "pooled street-level peak MAE",
            "q_s_calibrated_mm_h": best, "best_each_event_mm_h": each,
            "stationary_within_10mm_h": bool(abs(each[CAL[0]] - each[CAL[1]]) <= 10.0), "table": table}
-    with open("results/calval_calibration.json", "w") as f:
+    with open(f"results/{OUT}_calibration.json", "w") as f:
         json.dump(out, f, indent=1)
     print(json.dumps(out, indent=1))
 
 
 def validate():
-    cal = json.load(open("results/calval_calibration.json"))
+    cal = json.load(open(f"results/{OUT}_calibration.json"))
     q = cal["q_s_calibrated_mm_h"]
     out = {"q_s_mm_h": q, "events": {}}
     for ev in VAL_FLOOD + VAL_DRY:
@@ -111,21 +123,21 @@ def validate():
     nf = sum(out["events"][e]["street"]["pass"] for e in VAL_FLOOD)
     nd = sum(out["events"][e]["street"]["pass"] for e in VAL_DRY)
     out.update({"flood_events_passed": nf, "dry_events_passed": nd, "validation_pass": nf >= 2 and nd >= 2})
-    with open("results/calval_validation.json", "w") as f:
+    with open(f"results/{OUT}_validation.json", "w") as f:
         json.dump(out, f, indent=1, default=float)
     print(json.dumps(out, indent=1, default=float))
 
 
 def report():
-    cal = json.load(open("results/calval_calibration.json"))
+    cal = json.load(open(f"results/{OUT}_calibration.json"))
     print("| q_s [mm/h] | pooled peak MAE [m] | " + " | ".join(f"{e} MAE [m] | {e} CSI" for e in CAL) + " |")
     print("|---" * (2 + 2 * len(CAL)) + "|")
     for t in cal["table"]:
         print(f"| {t['q_s_mm_h']:g} | {t['pooled_peak_mae_m']:.3f} | " +
               " | ".join(f"{t[f'{e}_peak_mae_m']:.3f} | {t[f'{e}_csi']:.2f}" for e in CAL) + " |")
-    if not os.path.exists("results/calval_validation.json"):
+    if not os.path.exists(f"results/{OUT}_validation.json"):
         return
-    val = json.load(open("results/calval_validation.json"))
+    val = json.load(open(f"results/{OUT}_validation.json"))
     print()
     print("| event | role | sensors | obs flooded | model flooded | H/M/F | within 0.10 m | peak MAE [m] "
           "| peak bias [m] | pass |")
@@ -165,10 +177,10 @@ def figure(cal, val):
     ax[1].set_ylim(lim)
     ax[1].set_xlabel("observed peak depth [m]")
     ax[1].set_ylabel("model peak depth, street level [m]")
-    ax[1].set_title(f"Validation at q_s = {q:g} mm/h (open: calibration events); band +-0.10 m")
+    ax[1].set_title(("Backwater, " if BW else "") + f"validation at q_s = {q:g} mm/h (open: calibration events); band +-0.10 m")
     ax[1].legend(fontsize=7)
     fig.tight_layout()
-    fig.savefig("figures/15_calval.png", dpi=110)
+    fig.savefig(FIG, dpi=110)
 
 
 if __name__ == "__main__":
