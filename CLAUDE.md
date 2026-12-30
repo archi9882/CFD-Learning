@@ -57,12 +57,15 @@ Archi uses this repository to learn. Teach from first principles.
 
 - Before you change physics or numerics code, state the governing equations and the assumptions.
 - Explain why a method works. Start from conservation laws, units and limits. Do not start from library calls.
-- Use the Feynman method. When a result is surprising, ask Archi to explain the cause first. Then give hints. Give the full answer only if Archi asks or is stuck.
+- For a new topic, give the full answer first: the structure, the role of each part and the reason for each decision. Do not ask Archi to guess before Archi has the answer.
+- Then use the Feynman method: Archi explains the answer back, predicts the effect of a change, or finds an error.
 - Mark every guess as a guess. Say what test would confirm it.
+- Archi learns system recognition, not typing. Claude writes the code. Archi must know why each part exists, what it connects to and which decision put it there.
 
 ## Repository layout
 
-- `projects/<name>/`: one self-contained project. It has `README.md`, `run_all.sh`, source files, `figures/` and `results/`.
+- `projects/<name>/`: one self-contained project. It has `README.md`, `ARCHITECTURE.md`, `run_all.sh`, source files, `figures/` and `results/`.
+  `ARCHITECTURE.md` gives the blocks, the data flow and the decision table. Update it in the same pull request as the code.
 - `docs/`: reference lists. `docs/data_tools.md` lists the data download tools. Read it before you search for data.
 - `notes/`: short learning notes. See `notes/README.md`.
 - `HANDOFF.md`: the handoff file between sessions.
@@ -90,7 +93,8 @@ Do not start the full `run_all.sh` without asking Archi. It is long.
 - Each script starts with a docstring. The docstring gives the equations, the boundary conditions and the usage line.
 - Use nondimensional variables. Write the governing equations in the docstring.
 - Set random seeds. Record every training setting in the run JSON file.
-- Save large arrays as `.npz` in `results/`. Do not commit them. Commit figures and small JSON files.
+- Save large arrays as `.npz` in `results/`. Commit figures and small JSON files.
+- `docs/gateway.md` lists the rules that the gateway checks (docstrings, large files, `HANDOFF.md`, README numbers). Do not repeat them here.
 
 ## Rules for results
 
@@ -124,3 +128,6 @@ These rules apply to every task. `docs/workflow.md` gives the roles and the hand
    Update `HANDOFF.md` once, at the end of each round.
 9. Record each error in `docs/FINDINGS.md`. Propose rule changes in a pull request. A rule takes effect only after Archi merges it.
    Prefer a check (a test, a lint or a script) to a text rule.
+10. Each pull request has a design note (see `.github/pull_request_template.md`): the role of the change in the system,
+    what it connects to, the alternatives and what breaks without it. Each claim names its evidence type:
+    verification, calibration or validation.

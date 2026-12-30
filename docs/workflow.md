@@ -7,7 +7,7 @@ It can change more often than `CLAUDE.md`.
 
 | Role | Who | Job |
 |---|---|---|
-| Product owner | Archi | Sets goals and pass conditions. Reviews and merges every pull request. |
+| Product owner and architect | Archi | Sets goals and pass conditions. Reads the design note, explains the change back, then merges. Does not write the code. |
 | Coordinator | Project chat Claude | Splits the work, starts threads, tracks progress, collects the decisions for Archi. |
 | Researcher | Opus thread | Physics derivation and method design. Writes the plan and the pass condition first. |
 | Engineer | Sonnet thread | Writes code from an approved plan. Opens pull requests. |
@@ -42,6 +42,7 @@ Each thread ends with a short report to the coordinator:
 
 - **Result:** what the thread found or built, with links.
 - **Checks:** what was checked, and against what.
+- **Evidence type:** verification, calibration or validation, for each claim.
 - **Not verified:** the parts that nobody checked.
 - **Next:** the next step and who owns it.
 
@@ -52,3 +53,18 @@ Each thread ends with a short report to the coordinator:
 3. For each type, propose one improvement in this order: a check (test, lint or script),
    then a `CLAUDE.md` rule, then a skill for a fixed procedure that repeats.
 4. Open one pull request. The finder does not change rules itself. Archi decides.
+
+## Learning loop (Archi)
+
+Archi learns system recognition: why each part exists, what it connects to, and which decision
+put it there. Archi does not learn by typing code. The loop has four steps, in this order.
+
+1. **Answer first.** Claude gives the full structure: `projects/<name>/ARCHITECTURE.md` for a
+   project, the design note for a pull request. Archi does not guess before this step.
+2. **Explain back.** Archi explains a block or a decision in Archi's own words. Claude marks
+   each gap. The `grill-me` skill runs this as one question at a time.
+3. **Predict.** Claude asks "if X changes, what happens to Y?". Archi answers first. Then a
+   script or a run gives the real answer.
+4. **Find the error.** Claude puts one plausible error on a practice branch. The error comes
+   from a real past error (`docs/FINDINGS.md`, README error lists). Archi finds it.
+   A practice branch never merges.

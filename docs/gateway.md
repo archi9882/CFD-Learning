@@ -15,7 +15,10 @@ Full design: claude.ai doc "Agent 自動合併 gateway 規格" (2026-12-28).
 | `gate-full-run-clear` | No open `full-run-failure` issue, or this PR is a `full-run-fix` PR that changes only `projects/` and `HANDOFF.md`. | `.github/workflows/gateway.yml` |
 | `gate-c-numbers` | Each marked README number agrees with its results JSON. A change to `results/*.json` also changes the README. | `gateway/check_numbers.py` |
 
-Gate A also prints warnings for README numbers that have no marker. Warnings do not block.
+Gate A also prints warnings. Warnings do not block.
+
+- A README number has no marker.
+- The module graph in a project `ARCHITECTURE.md` differs from the code (`tools/import_graph.py`).
 
 ## How to mark a README number
 

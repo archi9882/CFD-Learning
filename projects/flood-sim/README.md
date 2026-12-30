@@ -607,6 +607,24 @@ What the validation shows:
    test the pipeline (`event_ev20240707_tide0.6_sewer20_r10.json`). It gave 10 false alarms.
    The plan was already committed, and nothing changed after this run. I report it here.
 
+## Claims and evidence
+
+Each claim has one evidence type. Verification: the code solves the equations correctly.
+Calibration: a parameter set from observations. Validation: fixed parameters against
+observations that no parameter used. A calibration result is not evidence that the model is right.
+`ARCHITECTURE.md` explains the blocks and the decisions behind these claims.
+
+| Claim | Type | Evidence |
+|---|---|---|
+| The solver conserves mass and keeps a lake at rest | Verification | Gate 1, `test_core.py` |
+| The solver converges to analytic dam breaks | Verification | Gate 2a, `verify.py` |
+| Friction and thin rain films are correct with order 2 | Verification | Gate 2b, `verify_friction.py`, `verify_rain_slope.py` |
+| The solver agrees with ANUGA and the EA benchmark models | Verification (code to code) | Gates 2c to 2e |
+| The Numba kernel gives the NumPy result | Verification | `test_core.py` |
+| The sewer sink rate for Kaohsiung is 15 mm/h | Calibration | Step 3b, Gaemi and 2025-07-06 |
+| The Gaemi agreement with the sensors | Calibration (same data that set the sink) | Step 3, FINDINGS F1 |
+| The model predicts floods on new events | Validation: **fails** | Step 3c, six events |
+
 ## Errors that I found in my own output
 
 The verification chain caught each of these. Each one gave a plausible result before the test.
