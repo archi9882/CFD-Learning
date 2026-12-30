@@ -13,7 +13,7 @@ Each project must show three things:
 Long learning notes and lessons stay in the claude.ai project "FLUID MECHANICS".
 This repository holds code, results, portfolio text and short notes in `notes/`.
 
-## Solid rules (Archi, 2026-12-28)
+## Solid rules
 
 These rules apply to every task.
 
@@ -22,11 +22,27 @@ These rules apply to every task.
 2. Write only tests that are relevant and necessary. Each test must check a
    requirement of the change. Do not add tests only to increase their number.
 
+## Coding principles
+
+These principles apply to all code.
+
+1. Keep code short and direct. Do not nest complexity.
+   Use flat functions and early returns. Do not add frameworks or config systems unless a project needs them.
+2. Do not write too much defensive code. Detect and filter with rules first.
+   State the rule once, for example a data schema, a physical limit or a unit check.
+   Do not repeat try/except blocks and value checks at every call.
+3. Balance human readability and machine readability.
+   If a module can be split, split it. Each file has one job.
+   Keep each function short enough to read on one screen.
+
 ## Handoff
 
 - Read `HANDOFF.md` before you start work.
 - Before you finish, update `HANDOFF.md`. Then commit it.
 - Keep the four sections: Current progress, Next steps, Open questions, Key decisions.
+- Keep `CLAUDE.md` short and stable. It is the start of every prompt, so a stable text lets the KV cache reuse it.
+  Put progress, dates, known issues and other changing items in `HANDOFF.md`, not here.
+  Add new rules to the end of a section. Do not reorder existing sections.
 
 ## Language and writing
 
@@ -74,7 +90,6 @@ Do not start the full `run_all.sh` without asking Archi. It is long.
 - Each script starts with a docstring. The docstring gives the equations, the boundary conditions and the usage line.
 - Use nondimensional variables. Write the governing equations in the docstring.
 - Set random seeds. Record every training setting in the run JSON file.
-- Keep scripts short and direct. Do not add frameworks or config systems unless a project needs them.
 - Save large arrays as `.npz` in `results/`. Do not commit them. Commit figures and small JSON files.
 
 ## Rules for results
@@ -85,12 +100,6 @@ Do not start the full `run_all.sh` without asking Archi. It is long.
 - Change one variable at a time. Check for confounders, for example a different optimizer budget.
 - One random seed is not enough for a small difference. Say so in the README.
 - Write the limits and the parts that you did not verify.
-
-## Known issues (pinn-cavity)
-
-- The run JSON files do not record the L-BFGS step count. Add `lbfgs_iters` to the JSON in `pinn.py`.
-- Each PINN setting has one seed only. A seed study is open work.
-- The `.npz` files are not in the repository. Run `run_all.sh` to make them again before you run `analyze.py`.
 
 ## Git
 

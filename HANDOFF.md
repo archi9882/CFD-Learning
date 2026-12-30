@@ -210,6 +210,9 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
 
 ## Key decisions
 
+- 2026-12-30, Archi: three coding principles are in `CLAUDE.md` (short and direct, rules before
+  defensive code, split modules for readability). `CLAUDE.md` stays short and stable for the KV cache.
+  Changing items (progress, known issues) go in `HANDOFF.md` only.
 - 2026-12-30, Archi: every result term must have a clear definition. Flood-sim terms: `projects/flood-sim/GLOSSARY.md`.
 
 - 2026-12-28, Archi: the flood simulator is the main focus. The repository code for other projects stays.
