@@ -1,0 +1,83 @@
+{
+ "grid_mm_h": [
+  10.0,
+  15.0,
+  20.0,
+  25.0,
+  30.0,
+  40.0
+ ],
+ "events": [
+  "kaemi",
+  "ev20250706"
+ ],
+ "objective": "pooled street-level peak MAE",
+ "q_s_calibrated_mm_h": 15.0,
+ "best_each_event_mm_h": {
+  "kaemi": 15.0,
+  "ev20250706": 40.0
+ },
+ "stationary_within_10mm_h": false,
+ "table": [
+  {
+   "q_s_mm_h": 10.0,
+   "pooled_peak_mae_m": 0.22867954374275237,
+   "kaemi_peak_mae_m": 0.24593605059698506,
+   "ev20250706_peak_mae_m": 0.20357917013659588,
+   "kaemi_sensors": 16,
+   "ev20250706_sensors": 11,
+   "kaemi_csi": 0.875,
+   "ev20250706_csi": 0.45454545454545453
+  },
+  {
+   "q_s_mm_h": 15.0,
+   "pooled_peak_mae_m": 0.209549914142147,
+   "kaemi_peak_mae_m": 0.22924799683270503,
+   "ev20250706_peak_mae_m": 0.18089815750133528,
+   "kaemi_sensors": 16,
+   "ev20250706_sensors": 11,
+   "kaemi_csi": 0.875,
+   "ev20250706_csi": 0.45454545454545453
+  },
+  {
+   "q_s_mm_h": 20.0,
+   "pooled_peak_mae_m": 0.2193620327013304,
+   "kaemi_peak_mae_m": 0.2522527147696246,
+   "ev20250706_peak_mae_m": 0.17152104060199333,
+   "kaemi_sensors": 16,
+   "ev20250706_sensors": 11,
+   "kaemi_csi": 0.8125,
+   "ev20250706_csi": 0.36363636363636365
+  },
+  {
+   "q_s_mm_h": 25.0,
+   "pooled_peak_mae_m": 0.22739122469975317,
+   "kaemi_peak_mae_m": 0.2668825718182468,
+   "ev20250706_peak_mae_m": 0.1699492652546716,
+   "kaemi_sensors": 16,
+   "ev20250706_sensors": 11,
+   "kaemi_csi": 0.8125,
+   "ev20250706_csi": 0.18181818181818182
+  },
+  {
+   "q_s_mm_h": 30.0,
+   "pooled_peak_mae_m": 0.2391923410015162,
+   "kaemi_peak_mae_m": 0.3004303920861694,
+   "ev20250706_peak_mae_m": 0.1501188121511116,
+   "kaemi_sensors": 16,
+   "ev20250706_sensors": 11,
+   "kaemi_csi": 0.75,
+   "ev20250706_csi": 0.2
+  },
+  {
+   "q_s_mm_h": 40.0,
+   "pooled_peak_mae_m": 0.272409957689313,
+   "kaemi_peak_mae_m": 0.3724363441922555,
+   "ev20250706_peak_mae_m": 0.1269170318668511,
+   "kaemi_sensors": 16,
+   "ev20250706_sensors": 11,
+   "kaemi_csi": 0.6875,
+   "ev20250706_csi": 0.0
+  }
+ ]
+}

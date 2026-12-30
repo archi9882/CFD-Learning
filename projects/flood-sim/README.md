@@ -324,6 +324,10 @@ Two model values are compared with each sensor:
 
 ### Results
 
+**These Gaemi runs are calibration, not validation.** The 20 mm/h sink was chosen from the same
+sensor data. The formal calibration on two events and the validation on six other events are in
+"Step 3b" and "Step 3c" below.
+
 Main runs: official 10 min rain, 20 h from 2024-07-24 12:00 UTC. The tag gives the sea level [m]
 and the sewer sink [mm/h]; `_r10` = 10 min rain. The sink acts only outside the river channel
 (fix of 2026-12-29). All runs with a sink, the hourly cross-check runs included, were run
@@ -507,6 +511,52 @@ numbers stay comparable; the 12 cells stay an open question.
 - One event and one grid (20 m). No grid study on the real catchment yet.
 - Two sensors (FL0002 1.44 m, FL0003 1.36 m) read much more than their neighbours. They can be
   real or saturated. Not checked.
+
+## Step 3b: calibration of the sewer sink (two events)
+
+The plan, the objective and the pass criteria were committed before these runs
+(`CALVAL_PLAN.md`). The event data are in `events/` (see `events/EVENTS.md`).
+
+- Free parameter: the sewer sink q_s. Everything else is fixed (n = 0.03, sea level 0.6 m,
+  10 min rain, street-level model value).
+- Events: Gaemi (2024-07) and 2025-07-06. Both 20 h windows from the same rule.
+- Objective: mean absolute error of the sensor peak depth over both events together
+  (16 + 11 reporting sensors).
+- Grid: 10, 15, 20, 25, 30, 40 mm/h. Command: `python calval.py calibrate`.
+
+| q_s [mm/h] | pooled peak MAE [m] | kaemi MAE [m] | kaemi CSI | ev20250706 MAE [m] | ev20250706 CSI |
+|---|---|---|---|---|---|
+| 10 | 0.229 | 0.246 | 0.88 | 0.204 | 0.45 |
+| 15 | 0.210 | 0.229 | 0.88 | 0.181 | 0.45 |
+| 20 | 0.219 | 0.252 | 0.81 | 0.172 | 0.36 |
+| 25 | 0.227 | 0.267 | 0.81 | 0.170 | 0.18 |
+| 30 | 0.239 | 0.300 | 0.75 | 0.150 | 0.20 |
+| 40 | 0.272 | 0.372 | 0.69 | 0.127 | 0.00 |
+
+Result: **q_s = 15 mm/h** (lowest pooled MAE). This value is fixed for the validation.
+
+What the calibration shows:
+
+1. **The constant sink fails the stationarity check.** Gaemi alone gives 15 mm/h. 2025-07-06
+   alone gives 40 mm/h, the edge of the grid. The difference (25 mm/h) is more than the 10 mm/h
+   limit of the plan. So one constant sink does not describe both events. The plan says to report
+   this and to validate with the joint value. I did that.
+2. **The MAE of the small event rewards a model that floods nothing.** On 2025-07-06 the
+   observed peaks are at most 0.31 m. At 40 mm/h the model floods no sensor (CSI 0.00), but the
+   MAE is the lowest, because every error is then at most the observed depth. So the peak MAE
+   alone is a weak objective for small events. I chose the objective before the runs; I report
+   this weakness and do not change the objective now.
+3. **The objective is flat.** The pooled MAE changes by only 0.019 m from 10 to 20 mm/h.
+   So the data constrain q_s only weakly between 10 and 25 mm/h.
+4. **Gaemi at 20 mm/h reproduces the earlier run exactly** (same peak MAE 0.252 m, CSI 0.81).
+   The new scoring keeps only the sensor records inside the run window and leaves out sensors
+   with no record there. For Gaemi this changes nothing.
+5. **Data quality (found after the runs; not used to change anything).** Some sensors read
+   0 to 3 cm for a whole year: FL0002, FL0003 and FL0039 in 2023 (0.0 cm all year), FL0001,
+   FL0002 and FL0039 in 2025 (0.0 cm), RV1053 in 2025 (max 3.1 cm). In 2025-07-06 the model floods
+   RV1053, RV1058 and FL0075 (0.20 to 0.43 m) where the sensors read 0.0 cm. A dead sensor and a
+   real "no flood" look the same in the data. Test: check these sensors against the Kaohsiung
+   flood reports of the same days.
 
 ## Errors that I found in my own output
 
