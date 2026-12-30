@@ -344,7 +344,6 @@ def plot(out, zc, title, path, pts=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    win = lambda s: (s["t"] >= 0) & (s["t"] <= hours * 3600.0) & ~np.isnan(s["depth"])
     ext = [X0 / 1000, (X0 + catchment.N * DX) / 1000, Y0 / 1000, (Y0 + catchment.N * DX) / 1000]
     fig, ax = plt.subplots(1, 2, figsize=(12, 5))
     lo, hi = np.percentile(zc, [1, 99])
