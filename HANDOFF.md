@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (event inventory merged with docs/FINDINGS.md)
+Last update: 2026-12-30 (event inventory, FINDINGS.md, generalisation roadmap)
 
 ## Current progress
 
@@ -128,6 +128,13 @@ Last update: 2026-12-30 (event inventory merged with docs/FINDINGS.md)
   (2024-09-30, 78.0 cm) are large floods. Proposal for Archi (not decided): calibrate on Gaemi and
   2025-07-06; validate on Krathon, 2025-08-26, 2023-09-15 (flood) and 2023-06-04, 2024-07-07,
   2024-11-15 (no flood). Report: https://claude.ai/artifact/1uWzQyyhUiEzJwh9RkzRzu
+- Generalisation roadmap (2026-12-29, plan only, no code change):
+  https://claude.ai/artifact/EHW8ZK831AyLQU6UDS6oac
+  The solver core is site-independent. 22 site-specific items are in catchment.py, event.py,
+  bridges.py and the data scripts. 6 of them are hidden physics assumptions, for example
+  "the sea is at the south or west edge" (event.py river_network and tidal_cells).
+  Four phases: site config files, data pipeline, repeatable calibration with uncertainty,
+  a second site with a blind run first.
 
 ## Next steps
 
@@ -155,6 +162,10 @@ Last update: 2026-12-30 (event inventory merged with docs/FINDINGS.md)
 
 - Calibration and validation events: Archi decides from the event inventory proposal.
   Does the sink rate fitted on 2025-07-06 match 20 mm/h? If not, the sink needs a backwater rule first.
+- Generalisation roadmap: Archi decides the order (refactor before calibration is proposed),
+  the config format (JSON, an exception to the "no config systems" rule), the calibration
+  parameters (sewer sink as a fraction alpha of the design capacity), the pass criteria and
+  the second site.
 
 - Why did the Kaohsiung sewers remove only about 20 mm/h during Gaemi, against 45.7-64.5 mm/h
   from the design rule? Needs the river stage at the outfalls and the pumping-station records.
