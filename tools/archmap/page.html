@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>flood-sim 架構圖</title>
+<meta name="claude:search" content="Interactive architecture map of a 2D flood simulator, in Traditional Chinese. Three views: layer diagram, data path of one event run, and decision cards. Tap a block to see its files, functions and what a change affects.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17202b;--mute:#5b6878;--line:#cfd7e0;--hit:#d9480f;--bad:#c92a2a;
+ --data:#6b7a8f;--site:#a86b00;--core:#1d63c4;--obs:#7a3fb5;--cal:#b8325f;--verif:#1f7a4d}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10151c;--card:#19212b;--ink:#e7edf4;--mute:#98a6b7;--line:#313d4b;--hit:#ff8f5a;--bad:#ff7b7b;
+ --data:#9aa9bd;--site:#e3a63d;--core:#6ea8ff;--obs:#bd8cf0;--cal:#f27aa2;--verif:#5cc48f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10151c;--card:#19212b;--ink:#e7edf4;--mute:#98a6b7;--line:#313d4b;--hit:#ff8f5a;--bad:#ff7b7b;
+ --data:#9aa9bd;--site:#e3a63d;--core:#6ea8ff;--obs:#bd8cf0;--cal:#f27aa2;--verif:#5cc48f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans TC",sans-serif}
+main{max-width:640px;margin:auto;padding:16px 16px 60vh}
+h1{font-size:20px;margin:0 0 4px}p{margin:6px 0}.mute{color:var(--mute);font-size:13px}
+nav{position:sticky;top:0;background:var(--bg);display:flex;gap:6px;padding:8px 0;z-index:1}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+nav button{flex:1}nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.box{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;padding:10px 12px}
+.box h2{font-size:16px;margin:0;color:var(--c);display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chips button{font:12px ui-monospace,monospace;padding:3px 7px}
+.hit{outline:3px solid var(--hit);outline-offset:1px}
+.tag{font-size:11px;border:1px solid currentColor;border-radius:99px;padding:0 6px;font-weight:400;white-space:nowrap}
+.bad{color:var(--bad)}
+.arrow{text-align:center;color:var(--mute);font-size:13px;padding:2px 0}.arrow::before{content:"↓ "}
+.verif{margin-top:10px;border-style:dashed;border-top-style:solid}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;background:var(--card);border-top:3px solid var(--ink);padding:12px 16px;z-index:2}
+.sheet>div{max-width:608px;margin:auto;overflow-wrap:anywhere}
+.sheet h3{margin:8px 0 2px;font-size:13px;color:var(--mute)}
+code{font:12px ui-monospace,monospace}
+.opt{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.opt span{border:1px dashed var(--line);border-radius:6px;padding:2px 8px;color:var(--mute);font-size:13px}
+.opt span.on{border:2px solid var(--c);color:var(--ink);font-weight:600}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:4px 0;font-size:13px}dt{color:var(--mute)}dd{margin:0}
+.gap{margin-bottom:10px}ol{margin:6px 0;padding-left:20px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p id="product" class="mute"></p>
+<p id="status" class="bad"></p>
+<nav id="nav"></nav>
+<div id="view"></div>
+</main>
+<div id="sheet" class="sheet" hidden></div>
+<script>
+const {spec, facts, status} = /*DATA*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const L = Object.fromEntries(spec.layers.map(l => [l.id, l]));
+const M = facts.modules;
+const layersOf = m => spec.layers.filter(l => l.modules.includes(m));
+const usedBy = m => Object.keys(M).filter(k => M[k].imports.includes(m));
+const closure = (start, next) => { const seen = new Set(), todo = [start];
+  while (todo.length) for (const n of next(todo.pop())) if (!seen.has(n)) { seen.add(n); todo.push(n); }
+  return [...seen]; };
+const errorsOf = id => spec.errors.filter(e => e.layer === id);
+const list = (title, items) => items.length ? `<h3>${title}</h3>${items.map(x => `<div>${x}</div>`).join("")}` : "";
+const color = id => `style="--c:var(--${id})"`;
+
+const chip = m => `<button data-mod="${m}">${m}${layersOf(m).length > 1 ? " ⇄" : ""}</button>`;
+function box(l, extra = "", inner = "") {
+  const n = errorsOf(l.id).length;
+  const chips = l.id === "data" ? [...(l.files || []).map(f => `<code>${f}</code>`), `<span class="mute">${l.modules.length} 個資料腳本（點標題）</span>`] : l.modules.map(chip);
+  return `<section class="box ${extra}" ${color(l.id)} id="L-${l.id}"><h2 data-layer="${l.id}" tabindex="0">${l.name}
+    ${n ? `<span class="tag bad">出過錯 ${n}</span>` : ""}</h2><div class="chips">${chips.join(" ")}</div>${inner}</section>`;
+}
+const views = {
+  arch: () => ["data", "site", "core", "obs", "cal"].map(id => {
+    const next = Object.values(L[id].feeds)[0];
+    const check = id === "core" ? box(L.verif, "verif") : "";
+    return box(L[id], "", check) + (next ? `<div class="arrow">${next}</div>` : "");
+  }).join("") + `<p class="mute">⇄ = 一個檔案跨兩層。箭頭是資料流向。點區塊標題看它影響誰，點檔案看函式。</p><p class="mute">${esc(spec.weak)}</p>`,
+  flow: () => spec.flow.map((s, i) => `<section class="box" ${color(s.layer)}><h2 data-mod="${s.fn.split(".")[0]}">${i + 1}. ${s.title}
+      <span class="tag">${L[s.layer].name}</span></h2><code>${s.fn}</code>
+      <dl><dt>進</dt><dd>${esc(s.in)}</dd><dt>出</dt><dd>${esc(s.out)}</dd>${s.unit ? `<dt>單位</dt><dd>${s.unit}</dd>` : ""}</dl>
+      ${s.inner ? `<div class="mute">每個時間步：</div><ol>${s.inner.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</section>`)
+    .join('<div class="arrow"></div>'),
+  decide: () => spec.layers.map(l => spec.decisions.filter(d => d.layer === l.id).map(d => `<section class="box gap" ${color(l.id)}>
+      <h2 data-layer="${l.id}">${d.q}<span class="tag">${l.name}</span></h2>
+      <div class="opt">${d.options.map((o, i) => `<span class="${i === d.chosen ? "on" : ""}">${i === d.chosen ? "✓ " : ""}${esc(o)}</span>`).join("")}</div>
+      <dl><dt>為什麼</dt><dd>${esc(d.why)}${d.rebuilt ? ' <span class="tag bad">事後重建</span>' : ""}</dd>
+      <dt>證據</dt><dd>${esc(d.evidence || "沒有記錄")}</dd>
+      <dt>推翻條件</dt><dd>${esc(d.reverse || "尚未寫")}${d.proposed ? ' <span class="tag bad">Claude 提議，未驗證</span>' : ""}</dd></dl></section>`).join("")).join("")
+};
+
+function mark(ids) {
+  document.querySelectorAll(".hit").forEach(e => e.classList.remove("hit"));
+  ids.forEach(id => $("L-" + id)?.classList.add("hit"));
+}
+function sheet(html) {
+  $("sheet").innerHTML = `<div><button data-close>關閉</button>${html}</div>`;
+  $("sheet").hidden = false; $("sheet").scrollTop = 0;
+}
+function showLayer(id) {
+  const l = L[id], down = closure(id, x => Object.keys(L[x].feeds));
+  mark(id === "verif" ? ["core"] : down);
+  sheet(`<h2>${l.name}</h2><p>${esc(l.job)}</p><p class="mute">不能知道：${l.not_know}</p>
+    ${list(id === "verif" ? "檢查的對象（橘框）" : "改這層，哪些層的結果會變（橘框）", [id === "verif" ? L.core.name : down.map(x => L[x].name).join("、") || "沒有下游"])}
+    ${list("出過的錯", errorsOf(id).map(e => `• ${esc(e.what)}<br><span class="mute">抓到它的：${esc(e.found)}</span>`))}
+    ${list("檔案", [...l.modules.map(chip), ...(l.files || []).map(f => `<code>${f}</code>`)])}`);
+}
+function showModule(m) {
+  const f = M[m], code = xs => xs.map(x => `<code>${esc(x)}</code>`);
+  const tests = Object.keys(facts.tests).filter(t => facts.tests[t].includes(m));
+  mark(layersOf(m).map(l => l.id));
+  sheet(`<h2><code>${m}.py</code></h2><p>${esc(f.doc)}</p><p class="mute">層：${layersOf(m).map(l => l.name).join(" + ")}</p>
+    ${list("它 import", f.imports.map(chip))}
+    ${list("改它會影響（直接和間接 import 它的檔案）", closure(m, usedBy).map(chip))}
+    ${list("直接 import 它的測試", tests.length ? code(tests) : ["沒有"])}
+    ${list("讀", code(f.reads))}${list("寫", code(f.writes))}
+    ${list("函式", f.functions.map(x => `<code>${x.name}</code> <span class="mute">${esc(x.doc)}</span>`))}`);
+}
+function show(name) {
+  if (!views[name]) name = "arch";
+  $("view").innerHTML = views[name]();
+  $("sheet").hidden = true;
+  [...$("nav").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.view === name));
+}
+
+$("title").textContent = spec.title;
+$("product").textContent = spec.product;
+$("status").textContent = status;
+$("nav").innerHTML = [["arch", "架構圖"], ["flow", "路徑圖"], ["decide", "決策圖"]].map(([k, v]) => `<button data-view="${k}">${v}</button>`).join("");
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-view],[data-mod],[data-layer],[data-close]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.view) { history.replaceState(null, "", "#" + d.view); show(d.view); scrollTo(0, 0); }
+  else if (d.mod) showModule(d.mod);
+  else if (d.layer) showLayer(d.layer);
+  else { $("sheet").hidden = true; mark([]); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.layer) showLayer(e.target.dataset.layer); });
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

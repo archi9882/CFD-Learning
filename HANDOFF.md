@@ -8,6 +8,12 @@ Last update: 2026-12-30 (learning loop and ARCHITECTURE.md)
 
 ## Current progress
 
+- 2026-12-30, archmap prototype: `tools/archmap/` builds one HTML page (layers, data path, decisions)
+  from the code of a project and its `archmap.json`. Only `projects/flood-sim/archmap.json` exists.
+  Page: https://claude.ai/artifact/1MaSGdMisP7TPfRoXdMri1 . Rebuild:
+  `python tools/archmap/build.py projects/flood-sim out.html`.
+  Pass condition: Archi answers at least 4 of 5 questions in 10 minutes with the page only. Not tested yet.
+
 - The repository moved to GitHub. Work now continues in local Claude Code.
 - Project `pinn-cavity` is in `projects/pinn-cavity/`.
   - The FD solver is validated against Ghia 1982. Observed order is p = 1.96.
@@ -158,6 +164,13 @@ Last update: 2026-12-30 (learning loop and ARCHITECTURE.md)
   design note. `docs/FINDINGS.md` has a "Check status" table.
 
 ## Next steps
+
+- archmap: after the quiz, fix the view that did not answer a question. If it passes, add `gateway/`
+  as the second target, generate `ARCHITECTURE.md` from `archmap.json` (now the two copies can
+  differ), and add the build check to the gate.
+- flood-sim: the first docstring line of `swe2d.py` says "first-order". The default is order 2.
+- flood-sim: `event.py` holds site model, run control (it calls the solver) and observation operator.
+  Consider a split.
 
 0. Flood simulator: Archi confirms or changes the pass criteria in `CALVAL_PLAN.md`. Then add the
    outfall backwater rule (step 6 below), calibrate again on Gaemi and 2025-07-06, and validate on

@@ -1,0 +1,58 @@
+{
+ "title": "flood-sim 架構圖",
+ "product": "都市規劃者比較兩個情境。輸入地形、降雨、海水位。輸出 20 m 網格的淹水深度（高雄三民，愛河流域，5 km × 5 km）。",
+ "weak": "目前最弱的區塊是下水道模型（場址模型層）：全市一個固定 sink，沒有出口迴水。求解器核心通過全部驗證。這是判斷，不是量測。",
+ "layers": [
+  {"id": "data", "name": "資料", "job": "下載和清理雨量、感測器、地形。時間用 UTC。", "not_know": "模型",
+   "modules": ["events/build_events", "events/check_rain", "events/colife_history", "events/extract_year", "events/inventory/event_sensors", "events/inventory/extract_year", "events/inventory/screen_rain"],
+   "files": ["events/", "inputs/", "../../tools/cwa.py"], "feeds": {"site": "雨量、感測器、DTM"}},
+  {"id": "site", "name": "場址模型", "job": "把原始資料變成模型輸入：河床 z、降雨 R(t,x,y)、海水位、下水道 sink q_s。", "not_know": "求解器怎麼算通量",
+   "modules": ["catchment", "event", "bridges"], "feeds": {"core": "z, R, 海水位, q_s"}},
+  {"id": "core", "name": "求解器核心", "job": "在任何網格上解淺水方程。", "not_know": "高雄、感測器、颱風",
+   "modules": ["swe2d", "swe2d_numba"], "feeds": {"obs": "h 時間序列, h_max"}},
+  {"id": "obs", "name": "觀測算子", "job": "把格點水深變成感測器量的量（路面以上水深），再算誤差。", "not_know": "參數怎麼選的",
+   "modules": ["event", "metrics"], "feeds": {"cal": "峰值誤差, CSI, 到達時間"}},
+  {"id": "cal", "name": "校準與驗證", "job": "用部分事件選 q_s。用其他事件測試。通過條件在跑之前寫好。", "not_know": "求解器內部",
+   "modules": ["calval"], "files": ["CALVAL_PLAN.md"], "feeds": {}},
+  {"id": "verif", "name": "核心由這些檔案驗證", "job": "證明核心解對方程式（潰壩、靜水、EA 基準、ANUGA）。", "not_know": "真實場址",
+   "modules": ["cases", "analytic", "verify", "verify_friction", "verify_rain_slope", "anuga_check", "ea_tests", "ea_dambreak"], "files": ["test_core.py"], "feeds": {}}
+ ],
+ "flow": [
+  {"fn": "catchment.read_moi", "layer": "site", "title": "讀地形", "in": "MOI 20 m LiDAR DTM", "out": "河床 z，250×250 格", "unit": "m (TWVD2001)"},
+  {"fn": "event.condition_bed", "layer": "site", "title": "打開橋面，找出河道", "in": "z，水位 0.8 m", "out": "模型河床 zc，河道遮罩 wet", "unit": "m"},
+  {"fn": "event.fill_from", "layer": "site", "title": "設潮位邊界和初始水", "in": "zc，海水位", "out": "潮位格（tidal_cells），初始水深 h0", "unit": "m"},
+  {"fn": "event.rain_field", "layer": "site", "title": "鋪降雨", "in": "14 個 CWA 測站，10 分鐘雨量", "out": "rain(t)，距離平方反比", "unit": "m/s"},
+  {"fn": "event.simulate", "layer": "site", "title": "設下水道 sink", "in": "q_s", "out": "sink 場：河道外 q_s，河道內 0", "unit": "m/s"},
+  {"fn": "swe2d.run", "layer": "core", "title": "時間積分", "in": "zc, h0, rain, sink, 潮位", "out": "h_max，到達時間，探針序列，體積收支", "unit": "m, s, m³",
+   "inner": ["minmod 重建 h, η=h+z, u, v", "HLL 通量 + 靜水重建（靜水保持靜止）", "通量散度 + 河床源項，摩擦半隱式。做兩次（Heun）取平均", "加雨。扣 sink，不超過格內水量", "有負水深就丟掉此步，用 dt/2 重做", "設潮位格水位。每一筆水量進收支"]},
+  {"fn": "event.level_series", "layer": "obs", "title": "變成感測器看到的量", "in": "感測器周圍 3×3 格序列", "out": "路面 = 3×3 河床中位數。水位 = 濕格最高 h+z。深度 = 水位 − 路面", "unit": "m"},
+  {"fn": "metrics.compare", "layer": "obs", "title": "算誤差", "in": "模型和感測器序列", "out": "峰值誤差，CSI，POD，FAR，到達誤差", "unit": "m, h"},
+  {"fn": "calval.judge", "layer": "cal", "title": "套用通過條件", "in": "各事件的誤差", "out": "每個事件 pass / fail", "unit": ""}
+ ],
+ "decisions": [
+  {"layer": "core", "q": "自己寫求解器嗎？", "options": ["ANUGA", "HEC-RAS", "自寫"], "chosen": 2, "why": "控制每一項；可學習；ANUGA 當獨立對照。", "evidence": "Gate 2c：網格加密時和 ANUGA 的差變小。", "reverse": "自寫求解器過不了 ANUGA 能過的基準。", "rebuilt": true},
+  {"layer": "core", "q": "通量用哪一種？", "options": ["Roe", "HLL", "HLLC"], "chosen": 1, "why": "在乾濕交界簡單穩定。HLLC 多的接觸波只在有示蹤劑或剪切時重要。", "evidence": "Gate 2a 潰壩收斂。", "reverse": "示蹤劑或剪切層變重要。", "rebuilt": true},
+  {"layer": "core", "q": "河床坡度怎麼處理？", "options": ["直接當源項", "靜水重建"], "chosen": 1, "why": "直接當源項會讓靜止的湖面流動。", "evidence": "Gate 1：靜水誤差在捨入等級。"},
+  {"layer": "core", "q": "空間和時間幾階？", "options": ["1 階", "2 階"], "chosen": 1, "why": "S·dx/h > 1 時，1 階只給薄雨水膜約一半的正確水深。20 m 網格上這很常見。", "evidence": "verify_rain_slope.py：2 階在 20 m 到 1.25 m 網格誤差 0.5%。", "reverse": "2 階在真實地形出現振盪或常態負水深，而且 1 階在目標網格給出相同水深。", "proposed": true},
+  {"layer": "core", "q": "摩擦怎麼積分？", "options": ["顯式", "半隱式（新速度）", "半隱式（舊速度）"], "chosen": 2, "why": "顯式在薄水不穩定。用新速度時，穩態隨 dt 改變。", "evidence": "Gate 2b：摩擦衰減和均勻流精確。"},
+  {"layer": "core", "q": "怎麼保證水深不為負？", "options": ["降 CFL", "步長減半"], "chosen": 1, "why": "前緣進乾格的速度是 u+2c，比 CFL 估計快。用 CFL 0.25 加步長減半。", "evidence": "每個結果 JSON 有 halvings 次數。", "reverse": "減半很頻繁，跑得太慢。"},
+  {"layer": "core", "q": "怎麼加速？", "options": ["只用 NumPy", "Numba", "GPU"], "chosen": 1, "why": "4 核快 6 到 7.5 倍。NumPy 版保留當參考。", "evidence": "test_core.py：兩版差 1e-12 內。", "reverse": "需要空間變化的 Manning n。"},
+  {"layer": "site", "q": "地形用哪一份？", "options": ["Copernicus DSM", "MOI DTM"], "chosen": 1, "why": "DSM 含建物和樹，會形成假牆。", "evidence": "Copernicus：全框有 363 mm 封閉窪地。"},
+  {"layer": "site", "q": "橋面擋住河道怎麼辦？", "options": ["原始 DTM", "挖開橋面格"], "chosen": 1, "why": "LiDAR 看到橋面，把河切成封閉水池。", "evidence": "bridges.py：114 個挖開格中 12 個附近沒有 OSM 橋或水道。", "reverse": "斷面測量顯示河道在別處。"},
+  {"layer": "site", "q": "框邊界怎麼設？", "options": ["牆", "open", "outflow"], "chosen": 2, "why": "open 邊界在河床往外升高處會進水。", "evidence": "第一次 1 小時測試從邊界進水 1.8e7 m³。"},
+  {"layer": "site", "q": "海水位怎麼給？", "options": ["潮位序列", "常數 0.6 m"], "chosen": 1, "why": "雲端拿不到潮位序列。這是假設。", "evidence": "改成 1.36 m，河邊峰值多 0.10 到 0.13 m。", "reverse": "拿到潮位序列。"},
+  {"layer": "site", "q": "下水道怎麼模擬？", "options": ["管網", "均勻 sink（河道除外）"], "chosen": 1, "why": "沒有管線資料。sink 是只有一個參數的最簡模型。", "evidence": "未排除河道前，sink 吸掉的水比降雨多。", "reverse": "驗證因結構原因失敗。（現在已失敗）"},
+  {"layer": "site", "q": "降雨場怎麼做？", "options": ["單一測站", "距離反比", "雷達"], "chosen": 1, "why": "只有測站有官方 10 分鐘資料。", "evidence": "和 CODIS 時雨量差 1 mm 內。"},
+  {"layer": "obs", "q": "感測器位置的模型值取哪個？", "options": ["中心格", "3×3 最深", "路面高程"], "chosen": 2, "why": "一格可能是水溝。感測器量路面以上。", "evidence": "三種值都寫進結果 JSON。"},
+  {"layer": "obs", "q": "淹水門檻多少？", "options": ["0.10 m"], "chosen": 0, "why": "和 metrics.py 及 WAPUG 深度帶一致。", "evidence": "", "reverse": "規劃者用另一個門檻。"},
+  {"layer": "cal", "q": "幾個自由參數？", "options": ["多個", "一個 q_s"], "chosen": 1, "why": "事件少。參數多會擬合雜訊。", "evidence": "CALVAL_PLAN.md", "rebuilt": true},
+  {"layer": "cal", "q": "通過條件何時寫？", "options": ["跑之後", "跑之前"], "chosen": 1, "why": "FINDINGS F1：跑後才寫的條件不會失敗。", "evidence": "git 歷史顯示計畫先於結果。"}
+ ],
+ "errors": [
+  {"layer": "core", "what": "1 階只給薄雨水膜一半水深", "found": "verify_rain_slope.py 對運動波解"},
+  {"layer": "core", "what": "摩擦穩態隨 dt 改變", "found": "Gate 2b 均勻流"},
+  {"layer": "site", "what": "open 邊界從框外進水", "found": "體積收支：boundary 項太大（收支仍閉合）"},
+  {"layer": "site", "what": "sink 把河道的水也吸掉", "found": "體積收支：sink > 降雨（收支仍閉合）"},
+  {"layer": "cal", "what": "把校準當成驗證", "found": "Archi（FINDINGS F1）"}
+ ]
+}
