@@ -50,8 +50,9 @@ def main(folder, out):
     if errors:
         sys.exit("\n".join(errors))
     data = json.dumps({"spec": spec, "facts": facts, "status": status(folder)}, ensure_ascii=False)
-    with open(os.path.join(os.path.dirname(__file__), "page.html"), encoding="utf-8") as f:
-        page = f.read()
+    here = os.path.dirname(__file__)
+    page, figures = [open(os.path.join(here, n), encoding="utf-8").read() for n in ("page.html", "figures.js")]
+    page = page.replace("/*FIGURES*/", figures)
     with open(out, "w", encoding="utf-8") as f:
         f.write(page.replace("/*DATA*/null", data.replace("</", "<\\/")))
     print(f"{out}: {len(facts['modules'])} modules, all on the map.")

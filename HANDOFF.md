@@ -10,6 +10,7 @@ Last update: 2026-12-30 (learning loop and ARCHITECTURE.md)
 
 - 2026-12-30, archmap prototype: `tools/archmap/` builds one HTML page (layers, data path, decisions)
   from the code of a project and its `archmap.json`. Only `projects/flood-sim/archmap.json` exists.
+  The three views are SVG diagrams (`figures.js`), in journal figure and architecture diagram style (Archi, 2026-12-30).
   Page: https://claude.ai/artifact/1MaSGdMisP7TPfRoXdMri1 . Rebuild:
   `python tools/archmap/build.py projects/flood-sim out.html`.
   Pass condition: Archi answers at least 4 of 5 questions in 10 minutes with the page only. Not tested yet.

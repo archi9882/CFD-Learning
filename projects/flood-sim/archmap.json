@@ -18,15 +18,15 @@
    "modules": ["cases", "analytic", "verify", "verify_friction", "verify_rain_slope", "anuga_check", "ea_tests", "ea_dambreak"], "files": ["test_core.py"], "feeds": {}}
  ],
  "flow": [
-  {"fn": "catchment.read_moi", "layer": "site", "title": "讀地形", "in": "MOI 20 m LiDAR DTM", "out": "河床 z，250×250 格", "unit": "m (TWVD2001)"},
-  {"fn": "event.condition_bed", "layer": "site", "title": "打開橋面，找出河道", "in": "z，水位 0.8 m", "out": "模型河床 zc，河道遮罩 wet", "unit": "m"},
-  {"fn": "event.fill_from", "layer": "site", "title": "設潮位邊界和初始水", "in": "zc，海水位", "out": "潮位格（tidal_cells），初始水深 h0", "unit": "m"},
-  {"fn": "event.rain_field", "layer": "site", "title": "鋪降雨", "in": "14 個 CWA 測站，10 分鐘雨量", "out": "rain(t)，距離平方反比", "unit": "m/s"},
-  {"fn": "event.simulate", "layer": "site", "title": "設下水道 sink", "in": "q_s", "out": "sink 場：河道外 q_s，河道內 0", "unit": "m/s"},
-  {"fn": "swe2d.run", "layer": "core", "title": "時間積分", "in": "zc, h0, rain, sink, 潮位", "out": "h_max，到達時間，探針序列，體積收支", "unit": "m, s, m³",
+  {"fn": "catchment.read_moi", "edge": "z [m]", "layer": "site", "title": "讀地形", "in": "MOI 20 m LiDAR DTM", "out": "河床 z，250×250 格", "unit": "m (TWVD2001)"},
+  {"fn": "event.condition_bed", "edge": "zc [m], 河道 wet", "layer": "site", "title": "打開橋面，找出河道", "in": "z，水位 0.8 m", "out": "模型河床 zc，河道遮罩 wet", "unit": "m"},
+  {"fn": "event.fill_from", "edge": "h0 [m], 潮位格", "layer": "site", "title": "設潮位邊界和初始水", "in": "zc，海水位", "out": "潮位格（tidal_cells），初始水深 h0", "unit": "m"},
+  {"fn": "event.rain_field", "edge": "rain(t) [m/s]", "layer": "site", "title": "鋪降雨", "in": "14 個 CWA 測站，10 分鐘雨量", "out": "rain(t)，距離平方反比", "unit": "m/s"},
+  {"fn": "event.simulate", "edge": "sink 場 [m/s]", "layer": "site", "title": "設下水道 sink", "in": "q_s", "out": "sink 場：河道外 q_s，河道內 0", "unit": "m/s"},
+  {"fn": "swe2d.run", "edge": "h 序列 [m], h_max", "layer": "core", "title": "時間積分", "in": "zc, h0, rain, sink, 潮位", "out": "h_max，到達時間，探針序列，體積收支", "unit": "m, s, m³",
    "inner": ["minmod 重建 h, η=h+z, u, v", "HLL 通量 + 靜水重建（靜水保持靜止）", "通量散度 + 河床源項，摩擦半隱式。做兩次（Heun）取平均", "加雨。扣 sink，不超過格內水量", "有負水深就丟掉此步，用 dt/2 重做", "設潮位格水位。每一筆水量進收支"]},
-  {"fn": "event.level_series", "layer": "obs", "title": "變成感測器看到的量", "in": "感測器周圍 3×3 格序列", "out": "路面 = 3×3 河床中位數。水位 = 濕格最高 h+z。深度 = 水位 − 路面", "unit": "m"},
-  {"fn": "metrics.compare", "layer": "obs", "title": "算誤差", "in": "模型和感測器序列", "out": "峰值誤差，CSI，POD，FAR，到達誤差", "unit": "m, h"},
+  {"fn": "event.level_series", "edge": "路面以上水深 [m]", "layer": "obs", "title": "變成感測器看到的量", "in": "感測器周圍 3×3 格序列", "out": "路面 = 3×3 河床中位數。水位 = 濕格最高 h+z。深度 = 水位 − 路面", "unit": "m"},
+  {"fn": "metrics.compare", "edge": "峰值誤差, CSI, 到達誤差", "layer": "obs", "title": "算誤差", "in": "模型和感測器序列", "out": "峰值誤差，CSI，POD，FAR，到達誤差", "unit": "m, h"},
   {"fn": "calval.judge", "layer": "cal", "title": "套用通過條件", "in": "各事件的誤差", "out": "每個事件 pass / fail", "unit": ""}
  ],
  "decisions": [

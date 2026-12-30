@@ -6,37 +6,35 @@
 <title>flood-sim 架構圖</title>
 <meta name="claude:search" content="Interactive architecture map of a 2D flood simulator, in Traditional Chinese. Three views: layer diagram, data path of one event run, and decision cards. Tap a block to see its files, functions and what a change affects.">
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#17202b;--mute:#5b6878;--line:#cfd7e0;--hit:#d9480f;--bad:#c92a2a;
- --data:#6b7a8f;--site:#a86b00;--core:#1d63c4;--obs:#7a3fb5;--cal:#b8325f;--verif:#1f7a4d}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10151c;--card:#19212b;--ink:#e7edf4;--mute:#98a6b7;--line:#313d4b;--hit:#ff8f5a;--bad:#ff7b7b;
- --data:#9aa9bd;--site:#e3a63d;--core:#6ea8ff;--obs:#bd8cf0;--cal:#f27aa2;--verif:#5cc48f;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#10151c;--card:#19212b;--ink:#e7edf4;--mute:#98a6b7;--line:#313d4b;--hit:#ff8f5a;--bad:#ff7b7b;
- --data:#9aa9bd;--site:#e3a63d;--core:#6ea8ff;--obs:#bd8cf0;--cal:#f27aa2;--verif:#5cc48f;color-scheme:dark}
+:root{--bg:#fff;--ink:#111;--mute:#555;--line:#999;--fill:#fff;--bad:#b84a00;
+ --data:#777;--site:#c78800;--core:#0072b2;--obs:#b0588c;--cal:#2b8fcb;--verif:#008a66}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12151a;--ink:#eceff3;--mute:#a9b2bd;--line:#6b7480;--fill:#1b2027;--bad:#ff8a3d;
+ --data:#a0a8b3;--site:#e69f00;--core:#56b4e9;--obs:#e08fbd;--cal:#8fd0f5;--verif:#35c79c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12151a;--ink:#eceff3;--mute:#a9b2bd;--line:#6b7480;--fill:#1b2027;--bad:#ff8a3d;
+ --data:#a0a8b3;--site:#e69f00;--core:#56b4e9;--obs:#e08fbd;--cal:#8fd0f5;--verif:#35c79c;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans TC",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Helvetica,Arial,"Noto Sans TC",sans-serif}
 main{max-width:640px;margin:auto;padding:16px 16px 60vh}
-h1{font-size:20px;margin:0 0 4px}p{margin:6px 0}.mute{color:var(--mute);font-size:13px}
-nav{position:sticky;top:0;background:var(--bg);display:flex;gap:6px;padding:8px 0;z-index:1}
-button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
-nav button{flex:1}nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.box{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;padding:10px 12px}
-.box h2{font-size:16px;margin:0;color:var(--c);display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer}
-.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.chips button{font:12px ui-monospace,monospace;padding:3px 7px}
-.hit{outline:3px solid var(--hit);outline-offset:1px}
-.tag{font-size:11px;border:1px solid currentColor;border-radius:99px;padding:0 6px;font-weight:400;white-space:nowrap}
-.bad{color:var(--bad)}
-.arrow{text-align:center;color:var(--mute);font-size:13px;padding:2px 0}.arrow::before{content:"↓ "}
-.verif{margin-top:10px;border-style:dashed;border-top-style:solid}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;background:var(--card);border-top:3px solid var(--ink);padding:12px 16px;z-index:2}
+h1{font-size:19px;margin:0 0 4px}p{margin:6px 0}.mute,figcaption{color:var(--mute);font-size:12.5px}
+nav{position:sticky;top:0;background:var(--bg);display:flex;border-bottom:1px solid var(--line);z-index:1}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:3px;padding:4px 9px;cursor:pointer}
+nav button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px}
+nav button[aria-pressed=true]{border-bottom-color:var(--ink);font-weight:700}
+figure{margin:14px 0 26px}svg{display:block;width:100%;height:auto;margin-bottom:6px}
+svg text{fill:var(--ink);font-size:13px}svg .mono{font:11.5px ui-monospace,monospace}
+svg .small{font-size:11px;fill:var(--mute)}svg .ink{fill:var(--ink)}svg .head,svg .strong{font-weight:700}
+svg .mid{text-anchor:middle}svg .end{text-anchor:end}svg .bad{fill:var(--bad);font-size:11.5px}
+.group{fill:none;stroke:var(--c);stroke-width:1.5}.tab{fill:transparent}
+.block,.bar{fill:var(--fill);stroke:var(--line);stroke-width:1}.bar{stroke:var(--ink)}
+.block.on{stroke:var(--c);stroke-width:2.5}.block.off{stroke-dasharray:2 3}
+.wire{fill:none;stroke:var(--ink);stroke-width:1.2}.wire.off{stroke:var(--line)}.wire.on{stroke-width:2.2}
+.dash{stroke-dasharray:4 3}.wire.reverse{stroke:var(--bad);stroke-dasharray:4 3}
+marker path{fill:var(--ink)}.num{fill:var(--ink)}svg .numtext{fill:var(--bg);font-size:11px;font-weight:700}
+[tabindex]{cursor:pointer}.hit{stroke:var(--bad);stroke-width:3.5}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;background:var(--bg);border-top:2px solid var(--ink);padding:12px 16px;z-index:2}
 .sheet>div{max-width:608px;margin:auto;overflow-wrap:anywhere}
 .sheet h3{margin:8px 0 2px;font-size:13px;color:var(--mute)}
-code{font:12px ui-monospace,monospace}
-.opt{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
-.opt span{border:1px dashed var(--line);border-radius:6px;padding:2px 8px;color:var(--mute);font-size:13px}
-.opt span.on{border:2px solid var(--c);color:var(--ink);font-weight:600}
-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:4px 0;font-size:13px}dt{color:var(--mute)}dd{margin:0}
-.gap{margin-bottom:10px}ol{margin:6px 0;padding-left:20px;font-size:13px}
+code{font:12px ui-monospace,monospace}ol{padding-left:22px}
 </style>
 </head>
 <body>
@@ -61,32 +59,17 @@ const closure = (start, next) => { const seen = new Set(), todo = [start];
   return [...seen]; };
 const errorsOf = id => spec.errors.filter(e => e.layer === id);
 const list = (title, items) => items.length ? `<h3>${title}</h3>${items.map(x => `<div>${x}</div>`).join("")}` : "";
-const color = id => `style="--c:var(--${id})"`;
-
-const chip = m => `<button data-mod="${m}">${m}${layersOf(m).length > 1 ? " ⇄" : ""}</button>`;
-function box(l, extra = "", inner = "") {
-  const n = errorsOf(l.id).length;
-  const chips = l.id === "data" ? [...(l.files || []).map(f => `<code>${f}</code>`), `<span class="mute">${l.modules.length} 個資料腳本（點標題）</span>`] : l.modules.map(chip);
-  return `<section class="box ${extra}" ${color(l.id)} id="L-${l.id}"><h2 data-layer="${l.id}" tabindex="0">${l.name}
-    ${n ? `<span class="tag bad">出過錯 ${n}</span>` : ""}</h2><div class="chips">${chips.join(" ")}</div>${inner}</section>`;
-}
+const chip = m => `<button data-mod="${m}">${m}</button>`;
+/*FIGURES*/
+const figure = (label, body, caption) => `<figure>${body}<figcaption><b>${label}</b> ${caption}</figcaption></figure>`;
 const views = {
-  arch: () => ["data", "site", "core", "obs", "cal"].map(id => {
-    const next = Object.values(L[id].feeds)[0];
-    const check = id === "core" ? box(L.verif, "verif") : "";
-    return box(L[id], "", check) + (next ? `<div class="arrow">${next}</div>` : "");
-  }).join("") + `<p class="mute">⇄ = 一個檔案跨兩層。箭頭是資料流向。點區塊標題看它影響誰，點檔案看函式。</p><p class="mute">${esc(spec.weak)}</p>`,
-  flow: () => spec.flow.map((s, i) => `<section class="box" ${color(s.layer)}><h2 data-mod="${s.fn.split(".")[0]}">${i + 1}. ${s.title}
-      <span class="tag">${L[s.layer].name}</span></h2><code>${s.fn}</code>
-      <dl><dt>進</dt><dd>${esc(s.in)}</dd><dt>出</dt><dd>${esc(s.out)}</dd>${s.unit ? `<dt>單位</dt><dd>${s.unit}</dd>` : ""}</dl>
-      ${s.inner ? `<div class="mute">每個時間步：</div><ol>${s.inner.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}</section>`)
-    .join('<div class="arrow"></div>'),
-  decide: () => spec.layers.map(l => spec.decisions.filter(d => d.layer === l.id).map(d => `<section class="box gap" ${color(l.id)}>
-      <h2 data-layer="${l.id}">${d.q}<span class="tag">${l.name}</span></h2>
-      <div class="opt">${d.options.map((o, i) => `<span class="${i === d.chosen ? "on" : ""}">${i === d.chosen ? "✓ " : ""}${esc(o)}</span>`).join("")}</div>
-      <dl><dt>為什麼</dt><dd>${esc(d.why)}${d.rebuilt ? ' <span class="tag bad">事後重建</span>' : ""}</dd>
-      <dt>證據</dt><dd>${esc(d.evidence || "沒有記錄")}</dd>
-      <dt>推翻條件</dt><dd>${esc(d.reverse || "尚未寫")}${d.proposed ? ' <span class="tag bad">Claude 提議，未驗證</span>' : ""}</dd></dl></section>`).join("")).join("")
+  arch: () => figure("(a) 架構。", archFigure(), "外框是分層，方塊是檔案。實線箭頭是資料流和傳遞的變數。虛線是驗證或呼叫。✕ n 是這一層出過的錯。點框的標題，紅框標出改它會影響的層。點檔名看函式。")
+    + `<p class="mute">${esc(spec.weak)}</p>`,
+  flow: () => figure("(b) 一次事件模擬。", flowFigure(), "框的顏色是所屬層。箭頭上是上一步交給下一步的量。點一步看輸入、輸出和單位。")
+    + `<ol class="mute">${spec.flow.map(s => `<li><b>${s.title}</b>：${esc(s.in)} → ${esc(s.out)}${s.unit ? `［${s.unit}］` : ""}</li>`).join("")}</ol>`,
+  decide: () => spec.layers.flatMap(l => spec.decisions.filter(d => d.layer === l.id).map(d => ({l, d})))
+    .map(({l, d}, i) => `<div ${shade(l.id)}>` + figure(`(c${i + 1}) ${l.name}。`, decisionFigure(d),
+      `為什麼：${esc(d.why)}${d.rebuilt ? "（理由是事後重建）" : ""}<br>證據：${esc(d.evidence || "沒有記錄")}`) + "</div>").join("")
 };
 
 function mark(ids) {
@@ -101,7 +84,7 @@ function showLayer(id) {
   const l = L[id], down = closure(id, x => Object.keys(L[x].feeds));
   mark(id === "verif" ? ["core"] : down);
   sheet(`<h2>${l.name}</h2><p>${esc(l.job)}</p><p class="mute">不能知道：${l.not_know}</p>
-    ${list(id === "verif" ? "檢查的對象（橘框）" : "改這層，哪些層的結果會變（橘框）", [id === "verif" ? L.core.name : down.map(x => L[x].name).join("、") || "沒有下游"])}
+    ${list(id === "verif" ? "檢查的對象（紅框）" : "改這層，哪些層的結果會變（紅框）", [id === "verif" ? L.core.name : down.map(x => L[x].name).join("、") || "沒有下游"])}
     ${list("出過的錯", errorsOf(id).map(e => `• ${esc(e.what)}<br><span class="mute">抓到它的：${esc(e.found)}</span>`))}
     ${list("檔案", [...l.modules.map(chip), ...(l.files || []).map(f => `<code>${f}</code>`)])}`);
 }
@@ -116,6 +99,12 @@ function showModule(m) {
     ${list("讀", code(f.reads))}${list("寫", code(f.writes))}
     ${list("函式", f.functions.map(x => `<code>${x.name}</code> <span class="mute">${esc(x.doc)}</span>`))}`);
 }
+function showStep(i) {
+  const s = spec.flow[i];
+  mark(["step" + i]);
+  sheet(`<h2>${i + 1}. ${s.title}</h2><p class="mute">層：${L[s.layer].name}</p>${list("進", [esc(s.in)])}${list("出", [esc(s.out)])}
+    ${list("單位", s.unit ? [s.unit] : [])}${list("函式所在的檔案", [chip(s.fn.split(".")[0])])}`);
+}
 function show(name) {
   if (!views[name]) name = "arch";
   $("view").innerHTML = views[name]();
@@ -128,15 +117,16 @@ $("product").textContent = spec.product;
 $("status").textContent = status;
 $("nav").innerHTML = [["arch", "架構圖"], ["flow", "路徑圖"], ["decide", "決策圖"]].map(([k, v]) => `<button data-view="${k}">${v}</button>`).join("");
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-view],[data-mod],[data-layer],[data-close]");
+  const t = e.target.closest("[data-view],[data-mod],[data-layer],[data-step],[data-close]");
   if (!t) return;
   const d = t.dataset;
   if (d.view) { history.replaceState(null, "", "#" + d.view); show(d.view); scrollTo(0, 0); }
   else if (d.mod) showModule(d.mod);
   else if (d.layer) showLayer(d.layer);
+  else if (d.step) showStep(+d.step);
   else { $("sheet").hidden = true; mark([]); }
 });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.layer) showLayer(e.target.dataset.layer); });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest("g")) e.target.dispatchEvent(new MouseEvent("click", {bubbles: true})); });
 addEventListener("hashchange", () => show(location.hash.slice(1)));
 show(location.hash.slice(1));
 </script>
