@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
+Last update: 2026-12-29 (docs/FINDINGS.md: errors that Archi found)
 
 ## Current progress
 
@@ -120,6 +120,10 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
   Kaohsiung tide station 1486, July 2024 (TWVD2001): highest 1.340 m, mean tide level 0.466 m.
   CODIS has no public tide series.
 
+- `docs/FINDINGS.md` (2026-12-29) records the errors that Archi found in Claude's work.
+  Entry F1: the Gaemi agreement with the 20 mm/h sink is calibration, not validation.
+  The 0.00-0.02 m change after the sink fix is verification, not validation.
+
 ## Next steps
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
@@ -138,6 +142,9 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
 9. Gateway: read the first full run on the GitHub runner. Set the regression tolerance from its noise floor.
 10. Gateway: add golden entries for flood-sim step 3 after PR 8 merges.
 11. Add gate C markers to the flood-sim README.
+
+12. Flood simulator: rename the Gaemi comparison to calibration in the README (FINDINGS F1).
+13. Flood simulator: decide how many events to use for calibration and for validation.
 
 ## Open questions
 
@@ -206,3 +213,5 @@ Last update: 2026-12-29 (hourly cross-check runs rerun after the sink fix)
 - Flood simulator step 3 sewer design sink: T 5 yr, C 0.79, t_c 60 min are Claude's choices
   from the NLMA guide, not from the Kaohsiung plans. The 20 mm/h fit stays the main run;
   the design runs show the gap.
+- 2026-12-29, Archi: `docs/FINDINGS.md` records each error that Archi finds in Claude's work
+  (date, finding, error, root cause, correct method). Add entries at the end; do not edit old ones.
