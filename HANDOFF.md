@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (event inventory, FINDINGS.md, generalisation roadmap)
+Last update: 2026-12-30 (event data for calibration and validation; roadmap from main)
 
 ## Current progress
 
@@ -135,6 +135,10 @@ Last update: 2026-12-30 (event inventory, FINDINGS.md, generalisation roadmap)
   "the sea is at the south or west edge" (event.py river_network and tidal_cells).
   Four phases: site config files, data pipeline, repeatable calibration with uncertainty,
   a second site with a blind run first.
+- Calibration and validation event data (2026-12-30, PR 31): `projects/flood-sim/events/`
+  (`EVENTS.md`, `events.json`, `build_events.py`). 7 new events next to Gaemi: 1 calibration
+  (2025-07-06) and 6 validation events. Archi chose these defaults on 2026-12-29.
+  The 10 min rain agrees with the CODIS hourly archive within 1 mm in every event hour.
 
 ## Next steps
 
