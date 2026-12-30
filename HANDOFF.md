@@ -4,7 +4,7 @@ This file passes work between sessions.
 Local Claude Code and the claude.ai project "FLUID MECHANICS" both use it.
 Read it before you start work. Update it and commit it before you stop.
 
-Last update: 2026-12-30 (calibration and validation of the sewer sink)
+Last update: 2026-12-30 (diagnostics: why q_s differs between events)
 
 ## Current progress
 
@@ -149,12 +149,24 @@ Last update: 2026-12-30 (calibration and validation of the sewer sink)
   with this model. No parameter changed after the runs.
 - `projects/flood-sim/GLOSSARY.md` (2026-12-30, Archi): definitions of all terms in the step 3 results.
   Rule: every new result term goes into this file in the same PR.
+- Round 2 prepared, not run (2026-12-30, branch `claude/project-thread-wgkbbv`, no PR): outfall
+  backwater rule `event.backwater_sink` (I = I0 sqrt((E - eta_r)/(E - z_out)), nearest river cell
+  = outfall, z_out = 0.6 m), `swe2d.run` accepts infil(t, h), `CALVAL_PLAN_2.md`, `test_backwater.py`.
+  Archi stopped the runs: first find why q_s differs between events.
+- Diagnostics (2026-12-30, same branch). `diag_river.py`: q_s = 15, model river level at each
+  sensor's outfall. Gaemi peaks 0.6-3.6 m, 2025-07-06 0.6-1.65 m. At the Gaemi peak the model river
+  is above the street at 10 of 16 sensors. `diag_rain.py` (rain only): rain above 15 mm/h, box mean,
+  is 137-238 mm in the three large events and 29-45 mm in the five short events. Only 2 gauges are
+  in the box; at the peak the highest gauge is 2.2-4.5x the gauge mean in convective events
+  (1.4-1.7 in typhoons). No cause is ruled out.
+- Found (Claude): the sink removes water from the model. Real sewer water goes into the river.
+  So the model river is too low, and backwater in the model is too weak. Not fixed.
 
 ## Next steps
 
-0. Flood simulator: Archi confirms or changes the pass criteria in `CALVAL_PLAN.md`. Then add the
-   outfall backwater rule (step 6 below), calibrate again on Gaemi and 2025-07-06, and validate on
-   the same six events with a new plan file written before the runs.
+0. Flood simulator: Archi discusses the accuracy that planners need (this sets the pass criteria).
+   Then choose the mechanism from the diagnostics (backwater, sewer storage, rain field) before any
+   new calibration. `CALVAL_PLAN_2.md` is written but not run; revise it after that decision.
 
 1. Run the FD part only, as a quick check: `cd projects/pinn-cavity && python fd_solver.py 33 100`.
 2. Ask Archi before you start the full `run_all.sh`. It takes about 1.5 hours.
