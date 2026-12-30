@@ -65,7 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh label create full-run-failure --color B60205 --force \
-            --description "The full run failed. Agents may not merge until it is fixed."
+            --description "The full run failed. Do not merge until it is fixed."
           url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           [ -f golden-report.md ] || echo "The run stopped before the golden check." > golden-report.md
           body="$(printf 'Full run failed on %s.\n\nRun: %s\n\n%s\n\nFix: open a PR with the label full-run-fix. It may change files under projects/ only.' "${{ github.sha }}" "$url" "$(cat golden-report.md)")"

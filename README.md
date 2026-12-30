@@ -47,7 +47,7 @@ The FD reference solver is validated against Ghia 1982 (observed order p = 1.96)
 
 ## Merge gateway
 
-Agents merge their own pull requests. GitHub Actions runs three gates first: hygiene, physics tests and README numbers.
+Archi reviews and merges every pull request. Agents do not merge. GitHub Actions runs three gates first: hygiene, physics tests and README numbers.
 The numbers in this README have markers, so gate C checks them against the results JSON files.
 See [docs/gateway.md](docs/gateway.md).
 

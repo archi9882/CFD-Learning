@@ -1,4 +1,4 @@
-# Merge gateway. An agent may merge a pull request only when every job here passes.
+# Merge gateway. A pull request can merge only when every job here passes. Archi merges; agents do not.
 # The ruleset on main lists these job names as required status checks.
 # Do not rename a job without a change to the ruleset. See docs/gateway.md.
 name: gateway
